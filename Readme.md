@@ -7,6 +7,7 @@ Run any open-source LLM (LLaMA, Mistral, Qwen, Mixtral, etc.) on your own AWS GP
 ## What You Get
 
 - **Chat UI** — A full ChatGPT-like web interface (Open WebUI) with conversation history, model switching, file uploads, and more
+- **Management Dashboard** — Dark-themed control panel to manage models, API keys, monitor server status, and test completions in a playground
 - **OpenAI-Compatible API** — Use from Postman, Python, JavaScript, or any tool that supports the OpenAI API format
 - **Multiple Models** — Pull and swap between any Ollama-supported model with one command
 - **API Key Auth** — Secure your API with generated keys; web UI has its own login system
@@ -34,6 +35,10 @@ You (Browser / Postman / Code)
 │  │          │  │ Mgmt API  │         ↑               │
 │  │          │  │ (FastAPI) │─────────┘               │
 │  │          │  │ :8000     │                         │
+│  │          │→ ┌───────────┐                         │
+│  │          │  │ Dashboard │                         │
+│  │          │  │ (React)   │                         │
+│  │          │  │ :5173     │                         │
 │  └──────────┘  └───────────┘                         │
 │                                                      │
 │  ┌──────────────────────────────────────────────┐    │
@@ -45,8 +50,9 @@ You (Browser / Postman / Code)
 
 | Component | Purpose |
 |-----------|---------|
-| **Nginx** | SSL termination, routes `/` to Web UI and `/api/` to Management API |
+| **Nginx** | SSL termination, routes `/` to Web UI, `/api/` to Management API, `/dashboard/` to Dashboard |
 | **Open WebUI** | ChatGPT-like interface with built-in login, conversation history, model selector |
+| **Dashboard** | React management UI — server status, model management, API keys, chat playground |
 | **Ollama** | Serves LLMs with GPU acceleration, OpenAI-compatible API, model management |
 | **Management API** | FastAPI wrapper adding API key auth, model pull/delete, usage status |
 | **EBS Volume** | 200GB persistent disk so models survive instance stop/start |
@@ -164,8 +170,9 @@ This uploads the Docker stack and starts all services. First deploy takes ~5 min
 ### Step 5: Access Your Server
 
 ```
-Web UI:  https://<your-elastic-ip>
-API:     https://<your-elastic-ip>/api/health
+Web UI:     https://<your-elastic-ip>
+Dashboard:  https://<your-elastic-ip>/dashboard/
+API:        https://<your-elastic-ip>/api/health
 ```
 
 > **Note:** The first time you visit the Web UI, your browser will warn about the self-signed SSL certificate. Click "Advanced" → "Proceed" to continue. See "Setting Up Let's Encrypt" below for a proper certificate.
@@ -181,7 +188,23 @@ curl -k -X POST https://<your-ip>/api/v1/models/pull \
   -d '{"name": "llama3.2"}'
 ```
 
-3. Start chatting!
+3. **Open the Dashboard** at `https://<your-ip>/dashboard/` — log in with your `MASTER_API_KEY`, then pull models and manage keys from the UI
+4. Start chatting!
+
+---
+
+## Management Dashboard
+
+The dashboard is a React-based control panel at `https://<your-ip>/dashboard/`. It provides:
+
+| Page | What It Does |
+|------|-------------|
+| **Dashboard** | Server health, Ollama status, model count, storage usage |
+| **Models** | Pull new models (with popular model quick-picks), view installed models, delete models |
+| **API Keys** | Create named API keys, view all keys, revoke keys |
+| **Playground** | Test chat completions against any installed model with temperature control |
+
+You log in with your `MASTER_API_KEY` or any generated API key. The sidebar also has a quick link to Open WebUI for chat.
 
 ---
 
@@ -425,16 +448,26 @@ Harshu/
 │   ├── user-data.sh              # Instance bootstrap (Docker, NVIDIA, EBS mount)
 │   └── terraform.tfvars.example  # Template for your settings
 ├── docker/                       # Application stack
-│   ├── docker-compose.yml        # All services: Ollama, Open WebUI, API, Nginx
+│   ├── docker-compose.yml        # All services: Ollama, Open WebUI, API, Dashboard, Nginx
 │   ├── nginx/
 │   │   └── nginx.conf            # Reverse proxy + SSL config
-│   └── management-api/
-│       ├── Dockerfile            # Python 3.12 container
-│       ├── main.py               # FastAPI endpoints
-│       ├── auth.py               # API key management
-│       ├── models.py             # Ollama API client
-│       ├── config.py             # Environment config
-│       └── requirements.txt      # Python dependencies
+│   ├── management-api/
+│   │   ├── Dockerfile            # Python 3.12 container
+│   │   ├── main.py               # FastAPI endpoints
+│   │   ├── auth.py               # API key management
+│   │   ├── models.py             # Ollama API client
+│   │   ├── config.py             # Environment config
+│   │   └── requirements.txt      # Python dependencies
+│   └── dashboard/                # React management UI
+│       ├── Dockerfile            # Node build → Nginx static serve
+│       ├── package.json          # React + Vite + Tailwind
+│       ├── vite.config.js        # Vite config with API proxy
+│       └── src/
+│           ├── App.jsx           # Routes and auth guards
+│           ├── api.js            # API client
+│           ├── pages/            # Dashboard, Models, ApiKeys, Playground, Login
+│           ├── components/       # Layout, Sidebar, StatusBadge
+│           └── context/          # Auth context provider
 ├── scripts/
 │   ├── start-server.sh           # Start the EC2 instance
 │   ├── stop-server.sh            # Stop the EC2 instance
