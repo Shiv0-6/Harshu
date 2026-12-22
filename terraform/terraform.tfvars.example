@@ -1,0 +1,7 @@
+aws_region      = "us-east-1"
+instance_type   = "g5.xlarge"
+ebs_volume_size = 200
+allowed_ssh_cidr = "YOUR_IP/32"  # Replace with your public IP
+
+# Optional: restrict HTTPS access to your IP only
+# allowed_https_cidrs = ["YOUR_IP/32"]
