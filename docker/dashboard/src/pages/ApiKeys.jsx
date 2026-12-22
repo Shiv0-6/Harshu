@@ -13,9 +13,7 @@ export default function ApiKeys() {
     try {
       const data = await api.listKeys();
       setKeys(data.keys || []);
-    } catch {
-      // handled by api client
-    } finally {
+    } catch { /* handled */ } finally {
       setLoading(false);
     }
   }, []);
@@ -25,28 +23,23 @@ export default function ApiKeys() {
   async function handleCreate(e) {
     e.preventDefault();
     if (!newKeyName.trim()) return;
-
     setCreating(true);
     try {
       const data = await api.createKey(newKeyName.trim());
       setCreatedKey(data.api_key);
       setNewKeyName("");
       await loadKeys();
-    } catch {
-      // handled by api client
-    } finally {
+    } catch { /* handled */ } finally {
       setCreating(false);
     }
   }
 
   async function handleRevoke(keyPrefix) {
-    if (!confirm(`Revoke key ${keyPrefix}? It will no longer work for API access.`)) return;
+    if (!confirm(`Revoke key ${keyPrefix}? It will stop working immediately.`)) return;
     try {
       await api.revokeKey(keyPrefix);
       await loadKeys();
-    } catch {
-      // handled by api client
-    }
+    } catch { /* handled */ }
   }
 
   function copyKey() {
@@ -58,94 +51,121 @@ export default function ApiKeys() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
+        <div className="relative">
+          <div className="w-10 h-10 rounded-full border-2 border-zinc-800" />
+          <div className="absolute inset-0 w-10 h-10 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 fade-in">
+      {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold">API Keys</h2>
-        <p className="text-gray-500 text-sm mt-1">Create and manage keys for API access</p>
+        <h2 className="text-2xl font-bold text-zinc-100">API Keys</h2>
+        <p className="text-sm text-zinc-500 mt-1">Create and manage keys for programmatic access</p>
       </div>
 
-      {/* Created key banner */}
+      {/* New key created banner */}
       {createdKey && (
-        <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-5">
-          <p className="text-sm text-green-400 font-medium mb-2">New API key created — copy it now, it won't be shown again!</p>
+        <div className="card border-emerald-500/20 p-5 slide-up">
+          <div className="flex items-center gap-2 mb-3">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4 text-emerald-400">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+            </svg>
+            <p className="text-sm font-semibold text-emerald-400">Key created — copy it now, it won't be shown again</p>
+          </div>
           <div className="flex items-center gap-3">
-            <code className="flex-1 px-4 py-2.5 bg-gray-900 rounded-lg text-sm font-mono text-green-300 overflow-x-auto">
+            <code className="flex-1 px-4 py-3 bg-zinc-900 rounded-xl text-sm font-mono text-emerald-300 overflow-x-auto border border-zinc-800">
               {createdKey}
             </code>
-            <button
-              onClick={copyKey}
-              className="px-4 py-2.5 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium transition-colors whitespace-nowrap"
-            >
-              {copied ? "Copied!" : "Copy"}
+            <button onClick={copyKey} className={`btn-primary whitespace-nowrap ${copied ? '!bg-emerald-600' : ''}`}>
+              {copied ? (
+                <span className="flex items-center gap-1.5">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                  Copied
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9.75a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" /></svg>
+                  Copy
+                </span>
+              )}
             </button>
           </div>
         </div>
       )}
 
       {/* Create key */}
-      <div className="bg-gray-900 rounded-xl border border-gray-800 p-5">
-        <h3 className="font-semibold mb-3">Create New Key</h3>
+      <div className="card p-6">
+        <div className="flex items-center gap-2 mb-4">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-4 h-4 text-indigo-400">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          <h3 className="font-semibold text-zinc-200 text-sm">Create New Key</h3>
+        </div>
         <form onSubmit={handleCreate} className="flex gap-3">
           <input
             type="text"
             value={newKeyName}
             onChange={(e) => setNewKeyName(e.target.value)}
-            placeholder="Key name (e.g. my-python-app, postman-testing)"
-            className="flex-1 px-4 py-2.5 bg-gray-800 border border-gray-700 rounded-lg text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="Name this key (e.g. my-python-app, postman)"
+            className="input-field"
             disabled={creating}
           />
-          <button
-            type="submit"
-            disabled={creating || !newKeyName.trim()}
-            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 disabled:text-gray-500 rounded-lg text-sm font-medium transition-colors whitespace-nowrap"
-          >
+          <button type="submit" disabled={creating || !newKeyName.trim()} className="btn-primary whitespace-nowrap">
             {creating ? "Creating..." : "Create Key"}
           </button>
         </form>
       </div>
 
       {/* Keys list */}
-      <div className="bg-gray-900 rounded-xl border border-gray-800">
-        <div className="p-5 border-b border-gray-800">
-          <h3 className="font-semibold">Your Keys ({keys.length})</h3>
+      <div className="card">
+        <div className="card-header">
+          <h3 className="font-semibold text-zinc-200">Your Keys ({keys.length})</h3>
+          <p className="text-xs text-zinc-500 mt-0.5">The master key from .env always works and isn't shown here</p>
         </div>
         {keys.length === 0 ? (
-          <div className="p-8 text-center text-gray-500 text-sm">
-            No API keys created yet. The MASTER_API_KEY from .env always works.
+          <div className="p-10 text-center text-zinc-500 text-sm">
+            No keys created yet — the MASTER_API_KEY from .env always works
           </div>
         ) : (
-          <div className="divide-y divide-gray-800">
+          <div className="divide-y divide-zinc-800/50">
             {keys.map((k, i) => (
-              <div key={i} className="flex items-center justify-between px-5 py-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-medium text-sm">{k.name}</p>
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
-                      k.active
-                        ? "bg-green-500/20 text-green-400 border border-green-500/30"
-                        : "bg-red-500/20 text-red-400 border border-red-500/30"
-                    }`}>
-                      {k.active ? "Active" : "Revoked"}
-                    </span>
+              <div key={i} className="flex items-center justify-between px-6 py-4 hover:bg-white/[0.02] transition-colors group">
+                <div className="flex items-center gap-3">
+                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
+                    k.active
+                      ? "bg-gradient-to-br from-amber-500/10 to-orange-500/10 border border-amber-500/10"
+                      : "bg-zinc-900 border border-zinc-800"
+                  }`}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className={`w-4 h-4 ${k.active ? 'text-amber-400' : 'text-zinc-600'}`}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+                    </svg>
                   </div>
-                  <div className="flex items-center gap-3 mt-1">
-                    <code className="text-xs text-gray-500 font-mono">{k.key_prefix}</code>
-                    <span className="text-xs text-gray-600">•</span>
-                    <span className="text-xs text-gray-500">
-                      Created {new Date(k.created).toLocaleDateString()}
-                    </span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-medium text-zinc-200">{k.name}</p>
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                        k.active
+                          ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                          : "bg-red-500/10 text-red-400 border border-red-500/20"
+                      }`}>
+                        {k.active ? "Active" : "Revoked"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <code className="text-[11px] text-zinc-600 font-mono">{k.key_prefix}</code>
+                      <span className="text-zinc-800">·</span>
+                      <span className="text-[11px] text-zinc-500">{new Date(k.created).toLocaleDateString()}</span>
+                    </div>
                   </div>
                 </div>
                 {k.active && (
                   <button
                     onClick={() => handleRevoke(k.key_prefix.replace("...", ""))}
-                    className="px-3 py-1.5 text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/30 rounded-md text-xs font-medium transition-colors"
+                    className="btn-danger opacity-0 group-hover:opacity-100 transition-opacity"
                   >
                     Revoke
                   </button>
@@ -156,15 +176,15 @@ export default function ApiKeys() {
         )}
       </div>
 
-      {/* Usage guide */}
-      <div className="bg-gray-900 rounded-xl border border-gray-800 p-5">
-        <h3 className="font-semibold mb-3">Usage</h3>
-        <p className="text-sm text-gray-400 mb-3">Use your API key in the Authorization header:</p>
-        <pre className="px-4 py-3 bg-gray-800 rounded-lg text-sm font-mono text-gray-300 overflow-x-auto">
-{`curl https://YOUR_SERVER/api/v1/chat/completions \\
-  -H "Authorization: Bearer YOUR_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"model":"llama3.2","messages":[{"role":"user","content":"Hello!"}]}'`}
+      {/* Code snippet */}
+      <div className="card p-6">
+        <h3 className="text-sm font-semibold text-zinc-200 mb-3">Quick Start</h3>
+        <pre className="px-5 py-4 bg-zinc-900/80 rounded-xl text-[13px] font-mono text-zinc-400 overflow-x-auto leading-relaxed border border-zinc-800/50">
+          <span className="text-indigo-400">curl</span>{" "}
+          <span className="text-zinc-500">https://YOUR_SERVER</span>/api/v1/chat/completions \{"\n"}
+          {"  "}<span className="text-amber-400">-H</span> <span className="text-emerald-400">"Authorization: Bearer YOUR_API_KEY"</span> \{"\n"}
+          {"  "}<span className="text-amber-400">-H</span> <span className="text-emerald-400">"Content-Type: application/json"</span> \{"\n"}
+          {"  "}<span className="text-amber-400">-d</span> <span className="text-emerald-400">'{`{"model":"llama3.2","messages":[{"role":"user","content":"Hello!"}]}`}'</span>
         </pre>
       </div>
     </div>
