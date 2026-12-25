@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 import auth
 import config
+import memory
 import models
 
 FINETUNE_HOST = "http://fine-tuning:8001"
@@ -15,6 +16,7 @@ FINETUNE_HOST = "http://fine-tuning:8001"
 async def lifespan(app: FastAPI):
     import os
     os.makedirs(config.DATA_DIR, exist_ok=True)
+    memory.init_db()
     yield
 
 
@@ -288,3 +290,79 @@ async def delete_dataset_entry(name: str, index: int):
             raise HTTPException(status_code=404, detail="Dataset not found")
         resp.raise_for_status()
         return resp.json()
+
+
+# --- Conversation Memory ---
+
+class SaveConversationRequest(BaseModel):
+    model: str
+    messages: list[dict]
+
+
+class ApproveRequest(BaseModel):
+    approved: bool
+
+
+class ExportDatasetRequest(BaseModel):
+    format: str = "alpaca"
+    name: str = "memory-training-data"
+
+
+@app.post("/v1/memory/conversations", dependencies=[Depends(auth.validate_api_key)])
+async def save_conversation(req: SaveConversationRequest):
+    return memory.save_conversation(req.model, req.messages)
+
+
+@app.get("/v1/memory/conversations", dependencies=[Depends(auth.validate_api_key)])
+async def list_conversations(approved_only: bool = False, limit: int = 50):
+    return {"conversations": memory.list_conversations(limit=limit, approved_only=approved_only)}
+
+
+@app.get("/v1/memory/conversations/{cid}", dependencies=[Depends(auth.validate_api_key)])
+async def get_conversation(cid: str):
+    conv = memory.get_conversation(cid)
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return conv
+
+
+@app.get("/v1/memory/search", dependencies=[Depends(auth.validate_api_key)])
+async def search_memory(q: str, limit: int = 5):
+    return {"results": memory.search_conversations(q, limit=limit)}
+
+
+@app.get("/v1/memory/context", dependencies=[Depends(auth.validate_api_key)])
+async def get_memory_context(q: str):
+    ctx = memory.get_memory_context(q)
+    return {"context": ctx, "has_memory": bool(ctx)}
+
+
+@app.put("/v1/memory/conversations/{cid}/approve", dependencies=[Depends(auth.validate_api_key)])
+async def approve_conversation(cid: str, req: ApproveRequest):
+    ok = memory.set_approved(cid, req.approved)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return {"status": "updated", "approved": req.approved}
+
+
+@app.delete("/v1/memory/conversations/{cid}", dependencies=[Depends(auth.validate_api_key)])
+async def delete_conversation_endpoint(cid: str):
+    ok = memory.delete_conversation(cid)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return {"status": "deleted"}
+
+
+@app.post("/v1/memory/export", dependencies=[Depends(auth.validate_api_key)])
+async def export_memory_as_dataset(req: ExportDatasetRequest):
+    entries = memory.export_as_dataset(format=req.format)
+    if not entries:
+        raise HTTPException(status_code=400, detail="No approved conversations to export")
+    dataset_name = req.name if req.name.endswith(".json") else req.name + ".json"
+    async with httpx.AsyncClient() as client:
+        resp = await client.post(f"{FINETUNE_HOST}/datasets", json={"name": dataset_name, "entries": entries})
+        if resp.status_code == 409:
+            await client.put(f"{FINETUNE_HOST}/datasets/{dataset_name}", json={"entries": entries})
+        elif resp.status_code not in (200, 201):
+            resp.raise_for_status()
+    return {"name": dataset_name, "entries": len(entries), "format": req.format, "status": "exported"}

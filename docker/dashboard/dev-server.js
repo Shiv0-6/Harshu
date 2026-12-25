@@ -4,6 +4,36 @@ const MASTER_KEY = "k7G3mP9xQ2wR5tY8uI1oL4jH6fD0sA3nB7vC9zX2eW=";
 const keys = {};
 const serverStartTime = Date.now();
 
+// --- Mock conversation memory ---
+const mockMemory = {};
+let memIdCounter = 1;
+
+function saveMemoryConv(model, messages) {
+  const id = `mem-${Date.now()}-${memIdCounter++}`;
+  const firstUser = messages.find(m => m.role === "user");
+  const summary = firstUser ? firstUser.content.slice(0, 120) : "Conversation";
+  mockMemory[id] = { id, model, messages, summary, approved: false, created_at: Date.now() / 1000, updated_at: Date.now() / 1000 };
+  return { id, summary, created_at: mockMemory[id].created_at };
+}
+
+function listMemoryConvs(approvedOnly = false, limit = 50) {
+  return Object.values(mockMemory)
+    .filter(c => !approvedOnly || c.approved)
+    .sort((a, b) => b.updated_at - a.updated_at)
+    .slice(0, limit)
+    .map(c => ({ id: c.id, model: c.model, summary: c.summary, approved: c.approved, message_count: c.messages.length, created_at: c.created_at, updated_at: c.updated_at }));
+}
+
+function searchMemoryConvs(q, limit = 5) {
+  const terms = q.toLowerCase().split(/\s+/);
+  return Object.values(mockMemory)
+    .filter(c => {
+      const text = c.messages.map(m => m.content).join(" ").toLowerCase();
+      return terms.every(t => text.includes(t));
+    })
+    .slice(0, limit);
+}
+
 function json(res, data, status = 200) {
   res.writeHead(status, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" });
   res.end(JSON.stringify(data));
@@ -385,6 +415,91 @@ const server = http.createServer(async (req, res) => {
     if (!mockDatasets[name]) return json(res, { detail: "Dataset not found" }, 404);
     delete mockDatasets[name];
     return json(res, { status: "deleted", name });
+  }
+
+  // --- Memory endpoints ---
+  if (url === "/v1/memory/conversations" && req.method === "POST") {
+    const b = await body(req);
+    return json(res, saveMemoryConv(b.model || "unknown", b.messages || []));
+  }
+
+  if (url.startsWith("/v1/memory/conversations") && req.method === "GET" && !url.includes("/v1/memory/conversations/")) {
+    const approvedOnly = params.get("approved_only") === "true";
+    const limit = parseInt(params.get("limit") || "50");
+    return json(res, { conversations: listMemoryConvs(approvedOnly, limit) });
+  }
+
+  if (url.match(/^\/v1\/memory\/conversations\/[^/]+$/) && req.method === "GET") {
+    const id = url.split("/")[4];
+    const conv = mockMemory[id];
+    if (!conv) return json(res, { detail: "Not found" }, 404);
+    return json(res, conv);
+  }
+
+  if (url.match(/^\/v1\/memory\/conversations\/[^/]+\/approve$/) && req.method === "PUT") {
+    const id = url.split("/")[4];
+    const conv = mockMemory[id];
+    if (!conv) return json(res, { detail: "Not found" }, 404);
+    const b = await body(req);
+    conv.approved = !!b.approved;
+    conv.updated_at = Date.now() / 1000;
+    return json(res, { status: "updated", approved: conv.approved });
+  }
+
+  if (url.match(/^\/v1\/memory\/conversations\/[^/]+$/) && req.method === "DELETE") {
+    const id = url.split("/")[4];
+    if (!mockMemory[id]) return json(res, { detail: "Not found" }, 404);
+    delete mockMemory[id];
+    return json(res, { status: "deleted" });
+  }
+
+  if (url === "/v1/memory/search" && req.method === "GET") {
+    const q = params.get("q") || "";
+    const limit = parseInt(params.get("limit") || "5");
+    const results = searchMemoryConvs(q, limit);
+    return json(res, { results });
+  }
+
+  if (url === "/v1/memory/context" && req.method === "GET") {
+    const q = params.get("q") || "";
+    const results = searchMemoryConvs(q, 3);
+    if (!results.length) return json(res, { context: "", has_memory: false });
+    const parts = ["[Memory: Relevant past conversations]"];
+    for (const c of results) {
+      const msgs = c.messages;
+      for (let i = msgs.length - 1; i > 0; i--) {
+        if (msgs[i].role === "assistant" && msgs[i-1].role === "user") {
+          parts.push(`User previously asked: "${msgs[i-1].content.slice(0,200)}"\nYou answered: "${msgs[i].content.slice(0,300)}"`);
+          break;
+        }
+      }
+    }
+    return json(res, { context: parts.join("\n\n"), has_memory: true });
+  }
+
+  if (url === "/v1/memory/export" && req.method === "POST") {
+    const approved = Object.values(mockMemory).filter(c => c.approved);
+    if (!approved.length) return json(res, { detail: "No approved conversations" }, 400);
+    const b = await body(req);
+    const format = b.format || "alpaca";
+    const entries = [];
+    for (const c of approved) {
+      const msgs = c.messages;
+      if (format === "chat") {
+        entries.push({ conversations: msgs });
+      } else {
+        for (let i = 0; i < msgs.length - 1; i++) {
+          if (msgs[i].role === "user" && msgs[i+1].role === "assistant") {
+            entries.push({ instruction: msgs[i].content, input: "", output: msgs[i+1].content });
+            i++;
+          }
+        }
+      }
+    }
+    const name = (b.name || "memory-training-data") + ".json";
+    if (!mockDatasets[name]) mockDatasets[name] = { format, entries };
+    else mockDatasets[name].entries = entries;
+    return json(res, { name, entries: entries.length, format, status: "exported" });
   }
 
   json(res, { detail: "Not found" }, 404);

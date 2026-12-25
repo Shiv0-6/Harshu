@@ -9,6 +9,7 @@ import Compare from "./pages/Compare";
 import FineTune from "./pages/FineTune";
 import ModelInspector from "./pages/ModelInspector";
 import DatasetManager from "./pages/DatasetManager";
+import Memory from "./pages/Memory";
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="finetune" element={<FineTune />} />
         <Route path="inspector" element={<ModelInspector />} />
         <Route path="datasets" element={<DatasetManager />} />
+        <Route path="memory" element={<Memory />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

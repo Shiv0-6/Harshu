@@ -39,6 +39,16 @@ export const api = {
   stopFinetune: (jobId) => request(`/v1/finetune/jobs/${jobId}/stop`, { method: "POST" }),
   listDatasets: () => request("/v1/finetune/datasets"),
 
+  // Memory
+  saveConversation: (model, messages) => request("/v1/memory/conversations", { method: "POST", body: JSON.stringify({ model, messages }) }),
+  listMemory: (approvedOnly = false, limit = 50) => request(`/v1/memory/conversations?approved_only=${approvedOnly}&limit=${limit}`),
+  getMemoryConversation: (id) => request(`/v1/memory/conversations/${id}`),
+  searchMemory: (q, limit = 5) => request(`/v1/memory/search?q=${encodeURIComponent(q)}&limit=${limit}`),
+  getMemoryContext: (q) => request(`/v1/memory/context?q=${encodeURIComponent(q)}`),
+  approveMemory: (id, approved) => request(`/v1/memory/conversations/${id}/approve`, { method: "PUT", body: JSON.stringify({ approved }) }),
+  deleteMemory: (id) => request(`/v1/memory/conversations/${id}`, { method: "DELETE" }),
+  exportMemory: (format = "alpaca", name = "memory-training-data") => request("/v1/memory/export", { method: "POST", body: JSON.stringify({ format, name }) }),
+
   // Dataset CRUD
   getDataset: (name) => request(`/v1/finetune/datasets/${encodeURIComponent(name)}`),
   createDataset: (name, entries = []) => request("/v1/finetune/datasets", { method: "POST", body: JSON.stringify({ name, entries }) }),
