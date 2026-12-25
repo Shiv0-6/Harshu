@@ -11,6 +11,7 @@
   body {
     background: #09090b;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
 
   ::-webkit-scrollbar {
@@ -55,13 +56,15 @@
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border: 1px solid rgba(255, 255, 255, 0.06);
+    transition: background 0.3s ease, border-color 0.3s ease;
   }
 
   /* ---- Card system ---- */
   .card {
-    @apply rounded-2xl overflow-hidden transition-all duration-300;
+    @apply rounded-2xl overflow-hidden;
     background: rgba(255, 255, 255, 0.02);
     border: 1px solid rgba(255, 255, 255, 0.06);
+    transition: all 0.3s ease;
   }
   .card:hover {
     border-color: rgba(255, 255, 255, 0.09);
@@ -203,6 +206,8 @@
   }
 }
 
+/* ===== Keyframes ===== */
+
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -236,4 +241,223 @@
   background: linear-gradient(90deg, transparent, rgba(255,255,255,0.04), transparent);
   background-size: 200% 100%;
   animation: shimmer 2s ease-in-out infinite;
+}
+
+
+/* ===================================================================
+   LIGHT THEME OVERRIDES
+   Applied when <html data-theme="light"> is set
+   =================================================================== */
+
+[data-theme="light"] body {
+  background: #f8fafc;
+}
+
+/* Scrollbar */
+[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.1);
+}
+[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+/* Dot grid */
+[data-theme="light"] .bg-dots {
+  background-image: radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px);
+}
+
+/* Noise overlay */
+[data-theme="light"] .bg-noise::before {
+  opacity: 0.03;
+}
+
+/* Glass */
+[data-theme="light"] .glass,
+[data-theme="light"] .sidebar-glass {
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Cards */
+[data-theme="light"] .card {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+[data-theme="light"] .card:hover {
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .card-elevated {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.04),
+    0 2px 8px rgba(0, 0, 0, 0.06),
+    0 8px 24px rgba(0, 0, 0, 0.04);
+}
+[data-theme="light"] .card-elevated:hover {
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.06),
+    0 4px 12px rgba(0, 0, 0, 0.08),
+    0 12px 32px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="light"] .card-interactive {
+  background: rgba(255, 255, 255, 0.85);
+}
+[data-theme="light"] .card-interactive:hover {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(99, 102, 241, 0.25);
+  box-shadow: 0 4px 20px -5px rgba(99, 102, 241, 0.12);
+}
+
+[data-theme="light"] .card-header {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+
+/* Gradient border */
+[data-theme="light"] .gradient-border::before {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.3), rgba(168, 85, 247, 0.12), transparent 60%);
+}
+
+/* Input */
+[data-theme="light"] .input-field {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(0, 0, 0, 0.12);
+  color: #18181b;
+}
+[data-theme="light"] .input-field::placeholder {
+  color: #a1a1aa;
+}
+[data-theme="light"] .input-field:focus {
+  border-color: rgba(99, 102, 241, 0.5);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.08), 0 0 20px -5px rgba(99, 102, 241, 0.1);
+}
+
+/* Buttons */
+[data-theme="light"] .btn-primary:disabled {
+  color: #a1a1aa;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+[data-theme="light"] .btn-secondary {
+  color: #3f3f46;
+  border-color: rgba(0, 0, 0, 0.12);
+  background: rgba(255, 255, 255, 0.8);
+}
+[data-theme="light"] .btn-secondary:hover {
+  color: #18181b;
+  border-color: rgba(0, 0, 0, 0.2);
+  background: rgba(255, 255, 255, 0.95);
+}
+
+[data-theme="light"] .btn-ghost {
+  color: #71717a;
+}
+[data-theme="light"] .btn-ghost:hover {
+  color: #18181b;
+  background: rgba(0, 0, 0, 0.04);
+}
+
+[data-theme="light"] .btn-danger:hover {
+  background: rgba(239, 68, 68, 0.06);
+}
+
+/* Text label */
+[data-theme="light"] .text-label {
+  color: #71717a;
+}
+
+/* Glow effects - subtler in light mode */
+[data-theme="light"] .glow-indigo {
+  box-shadow: 0 0 15px -5px rgba(99, 102, 241, 0.2);
+}
+[data-theme="light"] .glow-emerald {
+  box-shadow: 0 0 15px -5px rgba(16, 185, 129, 0.2);
+}
+
+/* Shimmer - darker for light bg */
+[data-theme="light"] .animate-shimmer {
+  background: linear-gradient(90deg, transparent, rgba(0,0,0,0.04), transparent);
+  background-size: 200% 100%;
+}
+
+/* ---- Text color overrides for light theme ---- */
+[data-theme="light"] .text-zinc-100 { color: #18181b; }
+[data-theme="light"] .text-zinc-200 { color: #27272a; }
+[data-theme="light"] .text-zinc-300 { color: #3f3f46; }
+[data-theme="light"] .text-zinc-400 { color: #52525b; }
+[data-theme="light"] .text-zinc-500 { color: #52525b; }
+[data-theme="light"] .text-zinc-600 { color: #71717a; }
+[data-theme="light"] .text-zinc-700 { color: #a1a1aa; }
+[data-theme="light"] .text-zinc-800 { color: #d4d4d8; }
+
+/* Background overrides */
+[data-theme="light"] .bg-white\/\[0\.02\],
+[data-theme="light"] .bg-white\/\[0\.03\],
+[data-theme="light"] .bg-white\/\[0\.04\] {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
+[data-theme="light"] .hover\:bg-white\/\[0\.02\]:hover,
+[data-theme="light"] .hover\:bg-white\/\[0\.04\]:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+}
+
+/* Border overrides */
+[data-theme="light"] .border-white\/\[0\.04\],
+[data-theme="light"] .border-white\/\[0\.06\],
+[data-theme="light"] .border-white\/\[0\.08\] {
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="light"] .divide-white\/\[0\.04\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(0, 0, 0, 0.06);
+}
+
+/* SVG circle gauge bg track */
+[data-theme="light"] circle[class*="stroke-white"] {
+  stroke: rgba(0, 0, 0, 0.08);
+}
+
+/* Select elements */
+[data-theme="light"] select {
+  background-color: rgba(255, 255, 255, 0.9);
+  border-color: rgba(0, 0, 0, 0.12);
+  color: #18181b;
+}
+
+/* kbd elements */
+[data-theme="light"] kbd {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.08);
+  color: #a1a1aa;
+}
+
+/* Ambient glow blobs */
+[data-theme="light"] .fixed.bg-indigo-500\/\[0\.03\] {
+  background: rgba(99, 102, 241, 0.05);
+}
+[data-theme="light"] .fixed.bg-purple-500\/\[0\.02\] {
+  background: rgba(168, 85, 247, 0.04);
+}
+
+/* Sidebar footer border */
+[data-theme="light"] .border-t.border-white\/\[0\.04\] {
+  border-top-color: rgba(0, 0, 0, 0.06);
+}
+[data-theme="light"] .border-r.border-white\/\[0\.06\] {
+  border-right-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Range input */
+[data-theme="light"] input[type="range"] {
+  accent-color: #6366f1;
+}
+
+/* Light mode chat bubbles - keep user bubble colored, make AI bubble light */
+[data-theme="light"] .bg-white\/\[0\.03\] {
+  background-color: rgba(0, 0, 0, 0.03);
 }

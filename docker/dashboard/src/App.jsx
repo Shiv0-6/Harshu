@@ -4,6 +4,8 @@ import Dashboard from "./pages/Dashboard";
 import Models from "./pages/Models";
 import ApiKeys from "./pages/ApiKeys";
 import Playground from "./pages/Playground";
+import SystemMonitor from "./pages/SystemMonitor";
+import Compare from "./pages/Compare";
 
 export default function App() {
   return (
@@ -13,6 +15,8 @@ export default function App() {
         <Route path="models" element={<Models />} />
         <Route path="keys" element={<ApiKeys />} />
         <Route path="playground" element={<Playground />} />
+        <Route path="monitor" element={<SystemMonitor />} />
+        <Route path="compare" element={<Compare />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

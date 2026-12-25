@@ -22,10 +22,12 @@ export const api = {
   status: () => request("/v1/status"),
   listModels: () => request("/v1/models"),
   pullModel: (name) => request("/v1/models/pull", { method: "POST", body: JSON.stringify({ name }) }),
+  pullProgress: (taskId) => request(`/v1/models/pull/progress?task_id=${taskId}`),
   deleteModel: (name) => request(`/v1/models/${encodeURIComponent(name)}`, { method: "DELETE" }),
   modelInfo: (name) => request(`/v1/models/${encodeURIComponent(name)}/info`),
   chatCompletion: (payload) => request("/v1/chat/completions", { method: "POST", body: JSON.stringify(payload) }),
   listKeys: () => request("/v1/keys"),
   createKey: (name) => request("/v1/keys", { method: "POST", body: JSON.stringify({ name }) }),
   revokeKey: (keyPrefix) => request("/v1/keys/revoke", { method: "POST", body: JSON.stringify({ key_prefix: keyPrefix }) }),
+  systemStats: () => request("/v1/system/stats"),
 };
