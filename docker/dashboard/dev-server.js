@@ -66,6 +66,57 @@ function formatBytes(bytes) {
   return (bytes / 1e9).toFixed(2) + " GB";
 }
 
+// --- Fine-tuning job simulation ---
+const finetuneJobs = {};
+
+function simulateTraining(jobId) {
+  const job = finetuneJobs[jobId];
+  if (!job) return;
+  const totalSteps = 100;
+  job.total_steps = totalSteps;
+  job.current_step = 0;
+  job.loss = 3.5;
+  job.epoch = 0;
+
+  let step = 0;
+  const phases = [
+    { delay: 1000, fn: () => { job.status = "loading_model"; job.message = "Loading base model..."; } },
+    { delay: 2000, fn: () => { job.status = "loading_dataset"; job.message = "Loading dataset..."; } },
+    { delay: 1500, fn: () => { job.status = "training"; job.message = "Training started..."; } },
+  ];
+
+  let elapsed = 0;
+  for (const phase of phases) {
+    elapsed += phase.delay;
+    setTimeout(phase.fn, elapsed);
+  }
+
+  setTimeout(() => {
+    const trainInterval = setInterval(() => {
+      if (job.status === "stopped") { clearInterval(trainInterval); return; }
+      step++;
+      job.current_step = step;
+      job.loss = +(3.5 - (step / totalSteps) * 2.8 + (Math.random() - 0.5) * 0.2).toFixed(4);
+      job.epoch = +(step / totalSteps * 3).toFixed(2);
+      job.message = `Step ${step}/${totalSteps}`;
+
+      if (step >= totalSteps) {
+        clearInterval(trainInterval);
+        job.status = "saving";
+        job.message = "Saving model...";
+        setTimeout(() => {
+          job.status = "exporting";
+          job.message = "Exporting to GGUF...";
+          setTimeout(() => {
+            job.status = "complete";
+            job.message = "Training complete!";
+          }, 3000);
+        }, 2000);
+      }
+    }, 500);
+  }, elapsed);
+}
+
 // --- System stats with realistic variation ---
 function vary(base, range, min = 0, max = 100) {
   return Math.max(min, Math.min(max, base + (Math.random() - 0.5) * range));
@@ -173,6 +224,48 @@ const server = http.createServer(async (req, res) => {
 
   if (url === "/v1/system/stats" && req.method === "GET") {
     return json(res, getSystemStats());
+  }
+
+  // --- Fine-tuning mock endpoints ---
+  if (url === "/v1/finetune/jobs" && req.method === "POST") {
+    const b = await body(req);
+    const jobId = "ft-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+    const job = { job_id: jobId, base_model: b.base_model, dataset: b.dataset_path, status: "queued", message: "Job queued...", created: Date.now() };
+    finetuneJobs[jobId] = job;
+    simulateTraining(jobId);
+    return json(res, { job_id: jobId, status: "queued" });
+  }
+
+  if (url === "/v1/finetune/jobs" && req.method === "GET") {
+    const jobs = Object.values(finetuneJobs).sort((a, b) => b.created - a.created);
+    return json(res, { jobs });
+  }
+
+  if (url.match(/^\/v1\/finetune\/jobs\/[^/]+\/status$/) && req.method === "GET") {
+    const jobId = url.split("/")[4];
+    const job = finetuneJobs[jobId];
+    if (!job) return json(res, { detail: "Job not found" }, 404);
+    return json(res, { status: job.status, message: job.message, current_step: job.current_step || 0, total_steps: job.total_steps || 0, loss: job.loss || 0, epoch: job.epoch || 0 });
+  }
+
+  if (url.match(/^\/v1\/finetune\/jobs\/[^/]+\/stop$/) && req.method === "POST") {
+    const jobId = url.split("/")[4];
+    const job = finetuneJobs[jobId];
+    if (!job) return json(res, { detail: "Job not running" }, 404);
+    job.status = "stopped";
+    job.message = "Job stopped by user";
+    return json(res, { status: "stopped" });
+  }
+
+  if (url.match(/^\/v1\/finetune\/jobs\/[^/]+\/logs$/) && req.method === "GET") {
+    return json(res, { lines: ["[INFO] Training started...\n", "[INFO] Loading model...\n", "[INFO] Step 10/100 loss=2.3421\n"] });
+  }
+
+  if (url === "/v1/finetune/datasets" && req.method === "GET") {
+    return json(res, { datasets: [
+      { name: "example_alpaca.json", size: 2048, path: "/data/datasets/example_alpaca.json" },
+      { name: "example_chat.json", size: 1536, path: "/data/datasets/example_chat.json" },
+    ]});
   }
 
   json(res, { detail: "Not found" }, 404);

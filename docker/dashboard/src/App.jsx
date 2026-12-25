@@ -6,6 +6,7 @@ import ApiKeys from "./pages/ApiKeys";
 import Playground from "./pages/Playground";
 import SystemMonitor from "./pages/SystemMonitor";
 import Compare from "./pages/Compare";
+import FineTune from "./pages/FineTune";
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="playground" element={<Playground />} />
         <Route path="monitor" element={<SystemMonitor />} />
         <Route path="compare" element={<Compare />} />
+        <Route path="finetune" element={<FineTune />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -30,4 +30,12 @@ export const api = {
   createKey: (name) => request("/v1/keys", { method: "POST", body: JSON.stringify({ name }) }),
   revokeKey: (keyPrefix) => request("/v1/keys/revoke", { method: "POST", body: JSON.stringify({ key_prefix: keyPrefix }) }),
   systemStats: () => request("/v1/system/stats"),
+
+  // Fine-tuning
+  startFinetune: (config) => request("/v1/finetune/jobs", { method: "POST", body: JSON.stringify(config) }),
+  listFinetuneJobs: () => request("/v1/finetune/jobs"),
+  finetuneStatus: (jobId) => request(`/v1/finetune/jobs/${jobId}/status`),
+  finetuneLogs: (jobId) => request(`/v1/finetune/jobs/${jobId}/logs`),
+  stopFinetune: (jobId) => request(`/v1/finetune/jobs/${jobId}/stop`, { method: "POST" }),
+  listDatasets: () => request("/v1/finetune/datasets"),
 };

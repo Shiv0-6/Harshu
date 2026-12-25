@@ -1,0 +1,15 @@
+[
+  {
+    "conversations": [
+      {"role": "system", "content": "You are a helpful coding assistant."},
+      {"role": "user", "content": "How do I read a file in Python?"},
+      {"role": "assistant", "content": "You can read a file using the `open()` function with a context manager:\n\n```python\nwith open('file.txt', 'r') as f:\n    content = f.read()\n    print(content)\n```\n\nThis automatically handles closing the file when done."}
+    ]
+  },
+  {
+    "conversations": [
+      {"role": "user", "content": "What's the difference between a list and a tuple in Python?"},
+      {"role": "assistant", "content": "Lists are mutable (you can change them after creation) and use square brackets `[]`. Tuples are immutable (can't be changed) and use parentheses `()`. Use tuples for fixed data and lists when you need to modify the collection."}
+    ]
+  }
+]

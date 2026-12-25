@@ -63,6 +63,32 @@ services:
     ports:
       - "127.0.0.1:5173:80"
 
+  fine-tuning:
+    build:
+      context: ./fine-tuning
+      dockerfile: Dockerfile
+    container_name: fine-tuning
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - PORT=8001
+    volumes:
+      - /data/models:/data/models
+      - finetune-datasets:/data/datasets
+      - finetune-jobs:/app/jobs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
   nginx:
     image: nginx:alpine
     container_name: nginx-proxy
@@ -84,3 +110,5 @@ volumes:
   api-data:
   nginx-certs:
   nginx-acme:
+  finetune-datasets:
+  finetune-jobs:

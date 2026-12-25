@@ -1,11 +1,14 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException
+import httpx
+from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 import auth
 import config
 import models
+
+FINETUNE_HOST = "http://fine-tuning:8001"
 
 
 @asynccontextmanager
@@ -125,3 +128,76 @@ async def revoke_key(req: RevokeKeyRequest):
 @app.get("/v1/system/stats", dependencies=[Depends(auth.validate_api_key)])
 async def system_stats():
     return models.get_system_stats()
+
+
+# --- Fine-Tuning Proxy ---
+
+class FinetuneJobRequest(BaseModel):
+    base_model: str
+    dataset_path: str
+    dataset_format: str = "alpaca"
+    output_model_name: str = "custom-model"
+    max_seq_length: int = 2048
+    load_in_4bit: bool = True
+    lora_r: int = 16
+    lora_alpha: int = 16
+    epochs: int = 3
+    batch_size: int = 2
+    gradient_accumulation_steps: int = 4
+    learning_rate: float = 2e-4
+    warmup_steps: int = 5
+    quantization: str = "q4_k_m"
+
+
+@app.post("/v1/finetune/jobs", dependencies=[Depends(auth.validate_api_key)])
+async def create_finetune_job(req: FinetuneJobRequest):
+    async with httpx.AsyncClient() as client:
+        resp = await client.post(f"{FINETUNE_HOST}/jobs", json=req.model_dump())
+        resp.raise_for_status()
+        return resp.json()
+
+
+@app.get("/v1/finetune/jobs", dependencies=[Depends(auth.validate_api_key)])
+async def list_finetune_jobs():
+    async with httpx.AsyncClient() as client:
+        resp = await client.get(f"{FINETUNE_HOST}/jobs")
+        resp.raise_for_status()
+        return resp.json()
+
+
+@app.get("/v1/finetune/jobs/{job_id}/status", dependencies=[Depends(auth.validate_api_key)])
+async def finetune_job_status(job_id: str):
+    async with httpx.AsyncClient() as client:
+        resp = await client.get(f"{FINETUNE_HOST}/jobs/{job_id}/status")
+        if resp.status_code == 404:
+            raise HTTPException(status_code=404, detail="Job not found")
+        resp.raise_for_status()
+        return resp.json()
+
+
+@app.get("/v1/finetune/jobs/{job_id}/logs", dependencies=[Depends(auth.validate_api_key)])
+async def finetune_job_logs(job_id: str):
+    async with httpx.AsyncClient() as client:
+        resp = await client.get(f"{FINETUNE_HOST}/jobs/{job_id}/logs")
+        if resp.status_code == 404:
+            raise HTTPException(status_code=404, detail="Log not found")
+        resp.raise_for_status()
+        return resp.json()
+
+
+@app.post("/v1/finetune/jobs/{job_id}/stop", dependencies=[Depends(auth.validate_api_key)])
+async def stop_finetune_job(job_id: str):
+    async with httpx.AsyncClient() as client:
+        resp = await client.post(f"{FINETUNE_HOST}/jobs/{job_id}/stop")
+        if resp.status_code == 404:
+            raise HTTPException(status_code=404, detail="Job not running")
+        resp.raise_for_status()
+        return resp.json()
+
+
+@app.get("/v1/finetune/datasets", dependencies=[Depends(auth.validate_api_key)])
+async def list_finetune_datasets():
+    async with httpx.AsyncClient() as client:
+        resp = await client.get(f"{FINETUNE_HOST}/datasets")
+        resp.raise_for_status()
+        return resp.json()
