@@ -39,6 +39,12 @@ export const api = {
   stopFinetune: (jobId) => request(`/v1/finetune/jobs/${jobId}/stop`, { method: "POST" }),
   listDatasets: () => request("/v1/finetune/datasets"),
 
+  // Profile
+  getProfile: () => request("/v1/profile"),
+  saveProfile: (data) => request("/v1/profile", { method: "PUT", body: JSON.stringify(data) }),
+  getSystemPrompt: () => request("/v1/profile/system-prompt"),
+  generateProfileTraining: (name = "my-profile-training") => request("/v1/profile/generate-training", { method: "POST", body: JSON.stringify({ dataset_name: name }) }),
+
   // Memory
   saveConversation: (model, messages) => request("/v1/memory/conversations", { method: "POST", body: JSON.stringify({ model, messages }) }),
   listMemory: (approvedOnly = false, limit = 50) => request(`/v1/memory/conversations?approved_only=${approvedOnly}&limit=${limit}`),

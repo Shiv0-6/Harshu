@@ -8,6 +8,7 @@ import auth
 import config
 import memory
 import models
+import profile as user_profile
 
 FINETUNE_HOST = "http://fine-tuning:8001"
 
@@ -380,3 +381,58 @@ async def export_memory_as_dataset(req: ExportDatasetRequest):
         elif resp.status_code not in (200, 201):
             resp.raise_for_status()
     return {"name": dataset_name, "entries": len(entries), "format": req.format, "status": "exported"}
+
+
+# --- User Profile ---
+
+class ProfileRequest(BaseModel):
+    name: str = ""
+    role: str = ""
+    bio: str = ""
+    goals: list = []
+    projects: list = []
+    people: list = []
+    interests: list = []
+    communication_style: str = "casual"
+    response_length: str = "balanced"
+    important_facts: str = ""
+    custom_instructions: str = ""
+
+
+class ProfileTrainingRequest(BaseModel):
+    dataset_name: str = "my-profile-training"
+
+
+@app.get("/v1/profile", dependencies=[Depends(auth.validate_api_key)])
+async def get_profile():
+    p = user_profile.load_profile()
+    return {**p, "system_prompt": user_profile.build_system_prompt(p)}
+
+
+@app.put("/v1/profile", dependencies=[Depends(auth.validate_api_key)])
+async def save_profile(req: ProfileRequest):
+    p = user_profile.save_profile(req.model_dump())
+    return {**p, "system_prompt": user_profile.build_system_prompt(p)}
+
+
+@app.get("/v1/profile/system-prompt", dependencies=[Depends(auth.validate_api_key)])
+async def get_system_prompt():
+    p = user_profile.load_profile()
+    prompt = user_profile.build_system_prompt(p)
+    return {"system_prompt": prompt, "has_profile": bool(p.get("name") or p.get("role"))}
+
+
+@app.post("/v1/profile/generate-training", dependencies=[Depends(auth.validate_api_key)])
+async def generate_profile_training(req: ProfileTrainingRequest):
+    p = user_profile.load_profile()
+    entries = user_profile.generate_training_data(p)
+    if not entries:
+        raise HTTPException(status_code=400, detail="Profile is empty — fill in your profile first")
+    dataset_name = req.dataset_name if req.dataset_name.endswith(".json") else req.dataset_name + ".json"
+    async with httpx.AsyncClient() as client:
+        resp = await client.post(f"{FINETUNE_HOST}/datasets", json={"name": dataset_name, "entries": entries})
+        if resp.status_code == 409:
+            await client.put(f"{FINETUNE_HOST}/datasets/{dataset_name}", json={"entries": entries})
+        elif resp.status_code not in (200, 201):
+            resp.raise_for_status()
+    return {"dataset_name": dataset_name, "entries": len(entries), "status": "ready"}

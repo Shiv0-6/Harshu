@@ -96,6 +96,31 @@ function formatBytes(bytes) {
   return (bytes / 1e9).toFixed(2) + " GB";
 }
 
+// --- Mock user profile ---
+let mockProfile = {
+  name: "", role: "", bio: "",
+  goals: [], projects: [], people: [], interests: [],
+  communication_style: "casual", response_length: "balanced",
+  important_facts: "", custom_instructions: "", updated_at: 0,
+};
+
+function buildSystemPrompt(p) {
+  if (!p.name && !p.role) return "";
+  const lines = [];
+  if (p.name) lines.push(`You are the personal AI assistant of ${p.name}.`);
+  if (p.role) lines.push(`${p.name || "The user"} works as: ${p.role}.`);
+  if (p.bio) lines.push(`Background: ${p.bio}`);
+  if (p.goals?.length) lines.push(`Current goals: ${p.goals.join("; ")}.`);
+  if (p.projects?.length) lines.push(`Active projects: ${p.projects.map(pr => pr.name + (pr.desc ? ` (${pr.desc})` : "")).join("; ")}.`);
+  if (p.people?.length) lines.push(`Key people: ${p.people.map(pe => pe.name + (pe.role ? ` — ${pe.role}` : "")).join("; ")}.`);
+  if (p.interests?.length) lines.push(`Interests: ${p.interests.join(", ")}.`);
+  lines.push(`Communication style: ${p.communication_style}. Response length: ${p.response_length === "short" ? "concise" : p.response_length === "long" ? "detailed" : "balanced"}.`);
+  if (p.important_facts) lines.push(`Important context: ${p.important_facts}`);
+  if (p.custom_instructions) lines.push(p.custom_instructions);
+  if (p.name) lines.push(`Always address ${p.name} by name. Be proactive and act like a trusted personal assistant. Never say 'As an AI' — just help directly.`);
+  return lines.join("\n");
+}
+
 // --- Mock datasets ---
 const mockDatasets = {
   "example_alpaca.json": {
@@ -426,6 +451,36 @@ const server = http.createServer(async (req, res) => {
     if (!mockDatasets[name]) return json(res, { detail: "Dataset not found" }, 404);
     delete mockDatasets[name];
     return json(res, { status: "deleted", name });
+  }
+
+  // --- Profile endpoints ---
+  if (url === "/v1/profile" && req.method === "GET") {
+    return json(res, { ...mockProfile, system_prompt: buildSystemPrompt(mockProfile) });
+  }
+
+  if (url === "/v1/profile" && req.method === "PUT") {
+    const b = await body(req);
+    mockProfile = { ...mockProfile, ...b, updated_at: Date.now() / 1000 };
+    return json(res, { ...mockProfile, system_prompt: buildSystemPrompt(mockProfile) });
+  }
+
+  if (url === "/v1/profile/system-prompt" && req.method === "GET") {
+    const sp = buildSystemPrompt(mockProfile);
+    return json(res, { system_prompt: sp, has_profile: !!(mockProfile.name || mockProfile.role) });
+  }
+
+  if (url === "/v1/profile/generate-training" && req.method === "POST") {
+    const p = mockProfile;
+    if (!p.name && !p.role) return json(res, { detail: "Profile is empty" }, 400);
+    const entries = [];
+    if (p.name) entries.push({ instruction: "What is my name?", input: "", output: `Your name is ${p.name}.` });
+    if (p.role) entries.push({ instruction: "What do I do for work?", input: "", output: `You work as ${p.role}.` });
+    if (p.bio) entries.push({ instruction: "Give me a brief background about me.", input: "", output: p.bio });
+    if (p.goals?.length) entries.push({ instruction: "What are my current goals?", input: "", output: `Your goals: ${p.goals.join("; ")}.` });
+    const dsName = "my-profile-training.json";
+    if (!mockDatasets[dsName]) mockDatasets[dsName] = { format: "alpaca", entries };
+    else mockDatasets[dsName].entries = entries;
+    return json(res, { dataset_name: dsName, entries: entries.length, status: "ready" });
   }
 
   // --- Memory endpoints ---

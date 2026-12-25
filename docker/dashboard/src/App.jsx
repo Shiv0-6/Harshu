@@ -12,6 +12,8 @@ import FineTune from "./pages/FineTune";
 import ModelInspector from "./pages/ModelInspector";
 import DatasetManager from "./pages/DatasetManager";
 import Memory from "./pages/Memory";
+import Profile from "./pages/Profile";
+import Assistant from "./pages/Assistant";
 
 function PrivateRoute({ children }) {
   const { isLoggedIn } = useAuth();
@@ -39,6 +41,8 @@ export default function App() {
         <Route path="inspector" element={<ModelInspector />} />
         <Route path="datasets" element={<DatasetManager />} />
         <Route path="memory" element={<Memory />} />
+        <Route path="profile" element={<Profile />} />
+        <Route path="assistant" element={<Assistant />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
