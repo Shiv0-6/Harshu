@@ -207,7 +207,9 @@ const server = http.createServer(async (req, res) => {
   // Login — public endpoint, no auth required
   if (url === "/v1/auth/login" && req.method === "POST") {
     const b = await body(req);
-    if (b.username === "admin" && b.password === "admin") {
+    const validUser = process.env.DASHBOARD_USERNAME || "admin";
+    const validPass = process.env.DASHBOARD_PASSWORD || "admin";
+    if (b.username === validUser && b.password === validPass) {
       return json(res, { token: MASTER_KEY, username: b.username });
     }
     return json(res, { detail: "Invalid username or password" }, 401);

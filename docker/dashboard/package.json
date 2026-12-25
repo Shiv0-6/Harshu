@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "server": "node --env-file=../../.env.example dev-server.js",
     "build": "vite build",
     "preview": "vite preview"
   },
