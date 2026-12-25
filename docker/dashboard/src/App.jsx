@@ -1,5 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
+import { useAuth } from "./context/AuthContext";
 import Layout from "./components/Layout";
+import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Models from "./pages/Models";
 import ApiKeys from "./pages/ApiKeys";
@@ -11,10 +13,22 @@ import ModelInspector from "./pages/ModelInspector";
 import DatasetManager from "./pages/DatasetManager";
 import Memory from "./pages/Memory";
 
+function PrivateRoute({ children }) {
+  const { isLoggedIn } = useAuth();
+  return isLoggedIn ? children : <Navigate to="/login" replace />;
+}
+
 export default function App() {
   return (
     <Routes>
-      <Route element={<Layout />}>
+      <Route path="/login" element={<Login />} />
+      <Route
+        element={
+          <PrivateRoute>
+            <Layout />
+          </PrivateRoute>
+        }
+      >
         <Route index element={<Dashboard />} />
         <Route path="models" element={<Models />} />
         <Route path="keys" element={<ApiKeys />} />

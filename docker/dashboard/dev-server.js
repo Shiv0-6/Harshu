@@ -204,6 +204,15 @@ const server = http.createServer(async (req, res) => {
 
   if (url === "/health") return json(res, { status: "ok" });
 
+  // Login — public endpoint, no auth required
+  if (url === "/v1/auth/login" && req.method === "POST") {
+    const b = await body(req);
+    if (b.username === "admin" && b.password === "admin") {
+      return json(res, { token: MASTER_KEY, username: b.username });
+    }
+    return json(res, { detail: "Invalid username or password" }, 401);
+  }
+
   if (!auth(req)) return json(res, { detail: "Invalid or revoked API key" }, 401);
 
   if (url === "/v1/status") return json(res, { status: "healthy", ollama: "connected", models_loaded: models.length });

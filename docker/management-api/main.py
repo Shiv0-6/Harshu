@@ -48,6 +48,20 @@ class RevokeKeyRequest(BaseModel):
     key_prefix: str
 
 
+# --- Auth ---
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/v1/auth/login")
+async def login(req: LoginRequest):
+    if req.username != config.DASHBOARD_USERNAME or req.password != config.DASHBOARD_PASSWORD:
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    return {"token": config.MASTER_API_KEY, "username": req.username}
+
+
 # --- Health ---
 
 @app.get("/health")
