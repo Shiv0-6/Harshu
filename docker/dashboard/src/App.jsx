@@ -14,6 +14,7 @@ import DatasetManager from "./pages/DatasetManager";
 import Memory from "./pages/Memory";
 import Profile from "./pages/Profile";
 import Assistant from "./pages/Assistant";
+import WebScraper from "./pages/WebScraper";
 
 function PrivateRoute({ children }) {
   const { isLoggedIn } = useAuth();
@@ -43,6 +44,7 @@ export default function App() {
         <Route path="memory" element={<Memory />} />
         <Route path="profile" element={<Profile />} />
         <Route path="assistant" element={<Assistant />} />
+        <Route path="scraper" element={<WebScraper />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

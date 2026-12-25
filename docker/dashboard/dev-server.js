@@ -453,6 +453,41 @@ const server = http.createServer(async (req, res) => {
     return json(res, { status: "deleted", name });
   }
 
+  // --- Web Search endpoints ---
+  if (url === "/v1/search" && req.method === "POST") {
+    const b = await body(req);
+    const q = b.query || "";
+    const mockResults = [
+      { title: `${q} — Overview`, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(q)}`, snippet: `${q} is a topic with significant relevance. According to recent sources, there have been major developments in this area including new research, tools, and applications.` },
+      { title: `Latest ${q} News`, url: `https://news.ycombinator.com/search?q=${encodeURIComponent(q)}`, snippet: `Recent discussions and news about ${q}: developers are exploring new approaches, and the community is growing rapidly.` },
+      { title: `${q} Guide 2025`, url: `https://example.com/guide`, snippet: `A comprehensive guide to ${q} covering the fundamentals, advanced topics, and practical applications in 2025.` },
+    ].slice(0, b.max_results || 5);
+    const context = `[Web Search Results for: ${q}]\n\n` + mockResults.map((r, i) => `${i+1}. ${r.title}\n   Source: ${r.url}\n   ${r.snippet}`).join("\n\n");
+    return json(res, { query: q, results: mockResults, context });
+  }
+
+  if (url === "/v1/search/fetch" && req.method === "POST") {
+    const b = await body(req);
+    return json(res, { url: b.url, title: "Mock Page", content: `This is mock content for ${b.url}. In production, this would be the actual scraped text from the webpage.`, word_count: 150, error: null });
+  }
+
+  // --- Scraper endpoints ---
+  if (url === "/v1/scraper/scrape" && req.method === "POST") {
+    const b = await body(req);
+    const mockPage = { url: b.url, title: `Page from ${b.url}`, content: `This is mock scraped content from ${b.url}.\n\nIn production, the real page content would be extracted here, cleaned of HTML tags, navigation, ads, and other non-content elements.\n\nThe main article text, headings, and paragraphs would be preserved for training.`, word_count: 450, error: null };
+    const pages = b.crawl ? [mockPage, { url: b.url + "/page2", title: "Sub-page", content: "Sub-page content from crawling.", word_count: 120, error: null }] : [mockPage];
+    return json(res, { pages, count: pages.length });
+  }
+
+  if (url === "/v1/scraper/to-dataset" && req.method === "POST") {
+    const b = await body(req);
+    const name = (b.dataset_name || "web-scraped-data") + ".json";
+    const entries = b.urls.map(u => ({ text: `Content scraped from ${u}. This would be the real page content in production.` }));
+    if (!mockDatasets[name]) mockDatasets[name] = { format: b.format || "completion", entries };
+    else mockDatasets[name].entries = entries;
+    return json(res, { dataset_name: name, entries: entries.length, pages_scraped: b.urls.length, pages_failed: 0, failed_urls: [], status: "saved" });
+  }
+
   // --- Profile endpoints ---
   if (url === "/v1/profile" && req.method === "GET") {
     return json(res, { ...mockProfile, system_prompt: buildSystemPrompt(mockProfile) });

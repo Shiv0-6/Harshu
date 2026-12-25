@@ -9,6 +9,8 @@ import config
 import memory
 import models
 import profile as user_profile
+import scraper
+import search
 
 FINETUNE_HOST = "http://fine-tuning:8001"
 
@@ -436,3 +438,87 @@ async def generate_profile_training(req: ProfileTrainingRequest):
         elif resp.status_code not in (200, 201):
             resp.raise_for_status()
     return {"dataset_name": dataset_name, "entries": len(entries), "status": "ready"}
+
+
+# --- Web Search (RAG) ---
+
+class SearchRequest(BaseModel):
+    query: str
+    max_results: int = 5
+    fetch_pages: bool = False
+
+
+class FetchPageRequest(BaseModel):
+    url: str
+
+
+@app.post("/v1/search", dependencies=[Depends(auth.validate_api_key)])
+async def web_search(req: SearchRequest):
+    import asyncio
+    loop = asyncio.get_event_loop()
+    results = await loop.run_in_executor(None, search.web_search, req.query, req.max_results)
+    context = await loop.run_in_executor(None, search.search_and_build_context, req.query, req.max_results, req.fetch_pages)
+    return {"query": req.query, "results": results, "context": context}
+
+
+@app.post("/v1/search/fetch", dependencies=[Depends(auth.validate_api_key)])
+async def fetch_page(req: FetchPageRequest):
+    import asyncio
+    loop = asyncio.get_event_loop()
+    result = await loop.run_in_executor(None, search.fetch_page, req.url)
+    return result
+
+
+# --- Web Scraper (Training Data) ---
+
+class ScrapeRequest(BaseModel):
+    url: str
+    crawl: bool = False
+    max_links: int = 5
+
+
+class ScrapeToDatasetRequest(BaseModel):
+    urls: list[str]
+    dataset_name: str = "web-scraped-data"
+    format: str = "completion"
+
+
+@app.post("/v1/scraper/scrape", dependencies=[Depends(auth.validate_api_key)])
+async def scrape_url(req: ScrapeRequest):
+    import asyncio
+    loop = asyncio.get_event_loop()
+    if req.crawl:
+        links = await loop.run_in_executor(None, scraper.discover_links, req.url, req.max_links)
+        all_urls = [req.url] + [l for l in links if l != req.url]
+        pages = await loop.run_in_executor(None, scraper.scrape_multiple, all_urls)
+    else:
+        page = await loop.run_in_executor(None, scraper.scrape_url, req.url)
+        pages = [page]
+    return {"pages": pages, "count": len(pages)}
+
+
+@app.post("/v1/scraper/to-dataset", dependencies=[Depends(auth.validate_api_key)])
+async def scrape_to_dataset(req: ScrapeToDatasetRequest):
+    import asyncio
+    loop = asyncio.get_event_loop()
+    pages = await loop.run_in_executor(None, scraper.scrape_multiple, req.urls)
+    entries = scraper.format_as_training(pages, fmt=req.format)
+    if not entries:
+        raise HTTPException(status_code=400, detail="No content could be scraped from the provided URLs")
+    dataset_name = req.dataset_name if req.dataset_name.endswith(".json") else req.dataset_name + ".json"
+    async with httpx.AsyncClient() as client:
+        resp = await client.post(f"{FINETUNE_HOST}/datasets", json={"name": dataset_name, "entries": entries})
+        if resp.status_code == 409:
+            await client.put(f"{FINETUNE_HOST}/datasets/{dataset_name}", json={"entries": entries})
+        elif resp.status_code not in (200, 201):
+            resp.raise_for_status()
+    successful = [p for p in pages if not p.get("error")]
+    failed = [p for p in pages if p.get("error")]
+    return {
+        "dataset_name": dataset_name,
+        "entries": len(entries),
+        "pages_scraped": len(successful),
+        "pages_failed": len(failed),
+        "failed_urls": [p["url"] for p in failed],
+        "status": "saved",
+    }

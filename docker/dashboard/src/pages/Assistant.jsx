@@ -54,6 +54,9 @@ export default function Assistant() {
   const [loading, setLoading] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
   const [memoryContext, setMemoryContext] = useState("");
+  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+  const [webSearching, setWebSearching] = useState(false);
+  const [webContext, setWebContext] = useState("");
   const [savedMsg, setSavedMsg] = useState(false);
   const [error, setError] = useState("");
   const messagesEndRef = useRef(null);
@@ -100,16 +103,30 @@ export default function Assistant() {
     setMessages(updated);
     setInput("");
     setMemoryContext("");
+    setWebContext("");
     setLoading(true);
     setError("");
 
     try {
-      // Build system message: profile + memory
+      // Fetch web search context if enabled
+      let liveWebContext = "";
+      if (webSearchEnabled) {
+        setWebSearching(true);
+        try {
+          const searchResult = await api.webSearch(userMsg.content, 4, false);
+          liveWebContext = searchResult.context || "";
+          setWebContext(liveWebContext);
+        } catch {}
+        setWebSearching(false);
+      }
+
+      // Build system message: profile + memory + web
       let sysContent = systemPrompt;
       if (memoryContext) {
-        sysContent = sysContent
-          ? `${sysContent}\n\n${memoryContext}`
-          : memoryContext;
+        sysContent = sysContent ? `${sysContent}\n\n${memoryContext}` : memoryContext;
+      }
+      if (liveWebContext) {
+        sysContent = sysContent ? `${sysContent}\n\n${liveWebContext}` : liveWebContext;
       }
 
       const apiMessages = [
@@ -167,6 +184,12 @@ export default function Assistant() {
               Saved to memory
             </span>
           )}
+          {webSearching && (
+            <span className="text-xs text-blue-400 flex items-center gap-1.5">
+              <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
+              Searching web...
+            </span>
+          )}
           <ProfileBadge profile={profile} />
           {!hasProfile && (
             <Link to="/profile" className="px-3 py-1.5 rounded-lg bg-amber-500/10 text-amber-400 text-xs border border-amber-500/20 hover:bg-amber-500/20 transition-colors">
@@ -192,6 +215,22 @@ export default function Assistant() {
               {models.map(m => <option key={m.name} value={m.name}>{m.name}</option>)}
             </select>
           </div>
+          {/* Web Search toggle */}
+          <button
+            type="button"
+            onClick={() => setWebSearchEnabled(!webSearchEnabled)}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all border flex-shrink-0 ${
+              webSearchEnabled
+                ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                : "bg-white/[0.03] text-zinc-500 border-white/[0.06] hover:text-zinc-300"
+            }`}
+            title="Search the web before every answer"
+          >
+            <svg viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
+              <path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clipRule="evenodd" />
+            </svg>
+            Web {webSearchEnabled ? "On" : "Off"}
+          </button>
           <div className="flex items-center gap-1.5 flex-wrap">
             {TASKS.map(task => (
               <button
@@ -279,6 +318,16 @@ export default function Assistant() {
         )}
         <div ref={messagesEndRef} />
       </div>
+
+      {/* Web context indicator */}
+      {webContext && (
+        <div className="flex-shrink-0 mb-1 px-3.5 py-2.5 rounded-xl bg-blue-500/[0.06] border border-blue-500/20 text-xs text-blue-300 flex items-center gap-2">
+          <svg viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 flex-shrink-0">
+            <path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clipRule="evenodd" />
+          </svg>
+          <span className="line-clamp-1 opacity-75">Web results injected as context</span>
+        </div>
+      )}
 
       {/* Memory context preview */}
       {memoryContext && (

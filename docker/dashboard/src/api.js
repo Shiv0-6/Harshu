@@ -39,6 +39,14 @@ export const api = {
   stopFinetune: (jobId) => request(`/v1/finetune/jobs/${jobId}/stop`, { method: "POST" }),
   listDatasets: () => request("/v1/finetune/datasets"),
 
+  // Web Search
+  webSearch: (query, maxResults = 5, fetchPages = false) => request("/v1/search", { method: "POST", body: JSON.stringify({ query, max_results: maxResults, fetch_pages: fetchPages }) }),
+  fetchPage: (url) => request("/v1/search/fetch", { method: "POST", body: JSON.stringify({ url }) }),
+
+  // Web Scraper
+  scrapeUrl: (url, crawl = false, maxLinks = 5) => request("/v1/scraper/scrape", { method: "POST", body: JSON.stringify({ url, crawl, max_links: maxLinks }) }),
+  scrapeToDataset: (urls, datasetName, format = "completion") => request("/v1/scraper/to-dataset", { method: "POST", body: JSON.stringify({ urls, dataset_name: datasetName, format }) }),
+
   // Profile
   getProfile: () => request("/v1/profile"),
   saveProfile: (data) => request("/v1/profile", { method: "PUT", body: JSON.stringify(data) }),
