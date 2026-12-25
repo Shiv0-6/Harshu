@@ -38,4 +38,13 @@ export const api = {
   finetuneLogs: (jobId) => request(`/v1/finetune/jobs/${jobId}/logs`),
   stopFinetune: (jobId) => request(`/v1/finetune/jobs/${jobId}/stop`, { method: "POST" }),
   listDatasets: () => request("/v1/finetune/datasets"),
+
+  // Dataset CRUD
+  getDataset: (name) => request(`/v1/finetune/datasets/${encodeURIComponent(name)}`),
+  createDataset: (name, entries = []) => request("/v1/finetune/datasets", { method: "POST", body: JSON.stringify({ name, entries }) }),
+  updateDataset: (name, entries) => request(`/v1/finetune/datasets/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify({ entries }) }),
+  deleteDataset: (name) => request(`/v1/finetune/datasets/${encodeURIComponent(name)}`, { method: "DELETE" }),
+  addDatasetEntry: (name, entry) => request(`/v1/finetune/datasets/${encodeURIComponent(name)}/entries`, { method: "POST", body: JSON.stringify({ entry }) }),
+  updateDatasetEntry: (name, index, entry) => request(`/v1/finetune/datasets/${encodeURIComponent(name)}/entries/${index}`, { method: "PUT", body: JSON.stringify({ entry }) }),
+  deleteDatasetEntry: (name, index) => request(`/v1/finetune/datasets/${encodeURIComponent(name)}/entries/${index}`, { method: "DELETE" }),
 };

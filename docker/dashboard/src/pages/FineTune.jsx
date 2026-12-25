@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 
 const BASE_MODELS = [
@@ -76,6 +77,8 @@ export default function FineTune() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  const [datasets, setDatasets] = useState([]);
+
   const [form, setForm] = useState({
     base_model: BASE_MODELS[0].value,
     dataset_path: "",
@@ -91,6 +94,7 @@ export default function FineTune() {
 
   useEffect(() => {
     loadJobs();
+    api.listDatasets().then(d => setDatasets(d.datasets || [])).catch(() => {});
     const interval = setInterval(loadJobs, 10000);
     return () => clearInterval(interval);
   }, []);
@@ -205,17 +209,34 @@ export default function FineTune() {
               </select>
             </div>
 
-            {/* Dataset Path */}
+            {/* Dataset Selector */}
             <div>
-              <label className="block text-sm font-medium text-zinc-300 mb-1.5">Dataset Path</label>
-              <input
-                type="text"
-                value={form.dataset_path}
-                onChange={(e) => updateForm("dataset_path", e.target.value)}
-                placeholder="/data/datasets/my-data.json"
-                className="w-full rounded-lg bg-white/[0.04] border border-white/[0.06] px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-500"
-                required
-              />
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-sm font-medium text-zinc-300">Dataset</label>
+                <Link to="/datasets" className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">Manage Datasets &rarr;</Link>
+              </div>
+              {datasets.length > 0 ? (
+                <select
+                  value={form.dataset_path}
+                  onChange={(e) => {
+                    updateForm("dataset_path", e.target.value);
+                    const ds = datasets.find(d => d.path === e.target.value);
+                    if (ds?.format && ds.format !== "unknown") updateForm("dataset_format", ds.format);
+                  }}
+                  className="w-full rounded-lg bg-white/[0.04] border border-white/[0.06] px-3 py-2 text-sm text-zinc-200"
+                  required
+                >
+                  <option value="">Select a dataset...</option>
+                  {datasets.map((ds) => (
+                    <option key={ds.name} value={ds.path}>{ds.name} ({ds.entries || 0} entries, {ds.format})</option>
+                  ))}
+                </select>
+              ) : (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[0.02] border border-white/[0.06]">
+                  <span className="text-sm text-zinc-500">No datasets yet</span>
+                  <Link to="/datasets" className="text-xs text-indigo-400 hover:text-indigo-300">Create one</Link>
+                </div>
+              )}
             </div>
 
             {/* Output Model Name */}
@@ -373,11 +394,11 @@ export default function FineTune() {
       <div className="glass rounded-2xl p-6 space-y-4">
         <h2 className="text-sm font-semibold text-zinc-200">Quick Guide</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.04]">
+          <Link to="/datasets" className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.04] hover:border-indigo-500/20 transition-colors block">
             <div className="text-lg mb-2">{"\u{1F4CB}"}</div>
             <h3 className="text-sm font-medium text-zinc-300 mb-1">1. Prepare Dataset</h3>
-            <p className="text-xs text-zinc-500">Create a JSON file in Alpaca or Chat format. Upload to <code className="text-indigo-400">/data/datasets/</code> on the server.</p>
-          </div>
+            <p className="text-xs text-zinc-500">Open the <span className="text-indigo-400">Dataset Manager</span> to create training data or use the Knowledge Manager.</p>
+          </Link>
           <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.04]">
             <div className="text-lg mb-2">{"\u{2699}\u{FE0F}"}</div>
             <h3 className="text-sm font-medium text-zinc-300 mb-1">2. Configure & Train</h3>

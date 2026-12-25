@@ -7,6 +7,8 @@ import Playground from "./pages/Playground";
 import SystemMonitor from "./pages/SystemMonitor";
 import Compare from "./pages/Compare";
 import FineTune from "./pages/FineTune";
+import ModelInspector from "./pages/ModelInspector";
+import DatasetManager from "./pages/DatasetManager";
 
 export default function App() {
   return (
@@ -19,6 +21,8 @@ export default function App() {
         <Route path="monitor" element={<SystemMonitor />} />
         <Route path="compare" element={<Compare />} />
         <Route path="finetune" element={<FineTune />} />
+        <Route path="inspector" element={<ModelInspector />} />
+        <Route path="datasets" element={<DatasetManager />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

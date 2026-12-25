@@ -82,6 +82,8 @@ export default function Compare() {
   const [loadingA, setLoadingA] = useState(false);
   const [loadingB, setLoadingB] = useState(false);
   const [input, setInput] = useState("");
+  const [timeA, setTimeA] = useState(null);
+  const [timeB, setTimeB] = useState(null);
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -108,8 +110,12 @@ export default function Compare() {
     const historyA = [...messagesA, userMsg].map(({ role, content }) => ({ role, content }));
     const historyB = [...messagesB, userMsg].map(({ role, content }) => ({ role, content }));
 
+    const startA = performance.now();
+    const startB = performance.now();
+
     api.chatCompletion({ model: modelA, messages: historyA, temperature: 0.7 })
       .then(res => {
+        setTimeA(((performance.now() - startA) / 1000).toFixed(2));
         const msg = res.choices?.[0]?.message;
         if (msg) setMessagesA(prev => [...prev, { ...msg }]);
       })
@@ -118,6 +124,7 @@ export default function Compare() {
 
     api.chatCompletion({ model: modelB, messages: historyB, temperature: 0.7 })
       .then(res => {
+        setTimeB(((performance.now() - startB) / 1000).toFixed(2));
         const msg = res.choices?.[0]?.message;
         if (msg) setMessagesB(prev => [...prev, { ...msg }]);
       })
@@ -130,6 +137,8 @@ export default function Compare() {
   function handleClear() {
     setMessagesA([]);
     setMessagesB([]);
+    setTimeA(null);
+    setTimeB(null);
   }
 
   const hasModels = models.length > 0;
@@ -164,6 +173,7 @@ export default function Compare() {
             {!hasModels && <option value="">No models</option>}
             {models.map(m => <option key={m.name} value={m.name}>{m.name}</option>)}
           </select>
+          {timeA && <span className={`text-xs font-mono tabular-nums ${timeA < timeB ? "text-emerald-400" : "text-zinc-500"}`}>{timeA}s</span>}
         </div>
         <div className="card p-3.5 px-5 flex items-center gap-3">
           <div className="w-3 h-3 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600" />
@@ -173,6 +183,7 @@ export default function Compare() {
             {!hasModels && <option value="">No models</option>}
             {models.map(m => <option key={m.name} value={m.name}>{m.name}</option>)}
           </select>
+          {timeB && <span className={`text-xs font-mono tabular-nums ${timeB < timeA ? "text-emerald-400" : "text-zinc-500"}`}>{timeB}s</span>}
         </div>
       </div>
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 
 const POPULAR = [
@@ -262,10 +263,18 @@ export default function Models() {
                     </div>
                   </div>
                 </div>
-                <button onClick={() => handleDelete(m.name)} disabled={deleting === m.name}
-                  className="btn-danger opacity-0 group-hover:opacity-100 transition-all">
-                  {deleting === m.name ? "Deleting..." : "Delete"}
-                </button>
+                <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-all">
+                  <Link to="/inspector" className="px-2.5 py-1.5 rounded-lg bg-cyan-500/10 text-cyan-400 text-xs font-medium hover:bg-cyan-500/20 transition-colors">
+                    Inspect
+                  </Link>
+                  <Link to="/finetune" className="px-2.5 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-400 text-xs font-medium hover:bg-indigo-500/20 transition-colors">
+                    Fine-tune
+                  </Link>
+                  <button onClick={() => handleDelete(m.name)} disabled={deleting === m.name}
+                    className="btn-danger">
+                    {deleting === m.name ? "..." : "Delete"}
+                  </button>
+                </div>
               </div>
             ))}
           </div>

@@ -201,3 +201,90 @@ async def list_finetune_datasets():
         resp = await client.get(f"{FINETUNE_HOST}/datasets")
         resp.raise_for_status()
         return resp.json()
+
+
+@app.get("/v1/finetune/datasets/{name}", dependencies=[Depends(auth.validate_api_key)])
+async def get_dataset(name: str):
+    async with httpx.AsyncClient() as client:
+        resp = await client.get(f"{FINETUNE_HOST}/datasets/{name}")
+        if resp.status_code == 404:
+            raise HTTPException(status_code=404, detail="Dataset not found")
+        resp.raise_for_status()
+        return resp.json()
+
+
+class CreateDatasetRequest(BaseModel):
+    name: str
+    entries: list = []
+
+
+@app.post("/v1/finetune/datasets", dependencies=[Depends(auth.validate_api_key)])
+async def create_dataset(req: CreateDatasetRequest):
+    async with httpx.AsyncClient() as client:
+        resp = await client.post(f"{FINETUNE_HOST}/datasets", json=req.model_dump())
+        if resp.status_code == 409:
+            raise HTTPException(status_code=409, detail="Dataset already exists")
+        resp.raise_for_status()
+        return resp.json()
+
+
+class UpdateDatasetRequest(BaseModel):
+    entries: list
+
+
+@app.put("/v1/finetune/datasets/{name}", dependencies=[Depends(auth.validate_api_key)])
+async def update_dataset(name: str, req: UpdateDatasetRequest):
+    async with httpx.AsyncClient() as client:
+        resp = await client.put(f"{FINETUNE_HOST}/datasets/{name}", json=req.model_dump())
+        if resp.status_code == 404:
+            raise HTTPException(status_code=404, detail="Dataset not found")
+        resp.raise_for_status()
+        return resp.json()
+
+
+@app.delete("/v1/finetune/datasets/{name}", dependencies=[Depends(auth.validate_api_key)])
+async def delete_dataset(name: str):
+    async with httpx.AsyncClient() as client:
+        resp = await client.delete(f"{FINETUNE_HOST}/datasets/{name}")
+        if resp.status_code == 404:
+            raise HTTPException(status_code=404, detail="Dataset not found")
+        resp.raise_for_status()
+        return resp.json()
+
+
+class AddEntryRequest(BaseModel):
+    entry: dict
+
+
+@app.post("/v1/finetune/datasets/{name}/entries", dependencies=[Depends(auth.validate_api_key)])
+async def add_dataset_entry(name: str, req: AddEntryRequest):
+    async with httpx.AsyncClient() as client:
+        resp = await client.post(f"{FINETUNE_HOST}/datasets/{name}/entries", json=req.model_dump())
+        if resp.status_code == 404:
+            raise HTTPException(status_code=404, detail="Dataset not found")
+        resp.raise_for_status()
+        return resp.json()
+
+
+class UpdateEntryRequest(BaseModel):
+    entry: dict
+
+
+@app.put("/v1/finetune/datasets/{name}/entries/{index}", dependencies=[Depends(auth.validate_api_key)])
+async def update_dataset_entry(name: str, index: int, req: UpdateEntryRequest):
+    async with httpx.AsyncClient() as client:
+        resp = await client.put(f"{FINETUNE_HOST}/datasets/{name}/entries/{index}", json=req.model_dump())
+        if resp.status_code == 404:
+            raise HTTPException(status_code=404, detail="Dataset not found")
+        resp.raise_for_status()
+        return resp.json()
+
+
+@app.delete("/v1/finetune/datasets/{name}/entries/{index}", dependencies=[Depends(auth.validate_api_key)])
+async def delete_dataset_entry(name: str, index: int):
+    async with httpx.AsyncClient() as client:
+        resp = await client.delete(f"{FINETUNE_HOST}/datasets/{name}/entries/{index}")
+        if resp.status_code == 404:
+            raise HTTPException(status_code=404, detail="Dataset not found")
+        resp.raise_for_status()
+        return resp.json()

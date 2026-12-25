@@ -66,13 +66,22 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [datasets, setDatasets] = useState(null);
+  const [finetuneJobs, setFinetuneJobs] = useState(null);
+
   useEffect(() => {
     async function load() {
       try {
-        const [s, m, k] = await Promise.all([api.status(), api.listModels(), api.listKeys()]);
+        const [s, m, k, ds, ft] = await Promise.all([
+          api.status(), api.listModels(), api.listKeys(),
+          api.listDatasets().catch(() => ({ datasets: [] })),
+          api.listFinetuneJobs().catch(() => ({ jobs: [] })),
+        ]);
         setStatus(s);
         setModels(m);
         setKeys(k);
+        setDatasets(ds);
+        setFinetuneJobs(ft);
       } catch (e) { setError(e.message); }
       finally { setLoading(false); }
     }
@@ -83,6 +92,9 @@ export default function Dashboard() {
   const totalSize = modelList.reduce((sum, m) => sum + (m.size || 0), 0);
   const keyList = keys?.keys || [];
   const activeKeys = keyList.filter((k) => k.active).length;
+  const datasetList = datasets?.datasets || [];
+  const jobList = finetuneJobs?.jobs || [];
+  const activeJobs = jobList.filter(j => !["complete", "error", "stopped"].includes(j.status));
 
   const animModels = useAnimatedCount(modelList.length);
   const animKeys = useAnimatedCount(activeKeys);
@@ -165,47 +177,55 @@ export default function Dashboard() {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Link to="/models" className="card-interactive p-5 group slide-up" style={{ animationDelay: '100ms' }}>
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/10 group-hover:border-indigo-500/20 transition-colors">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-5 h-5 text-indigo-400">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-              </svg>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {[
+          { to: "/models", label: "Pull Model", sub: "Ollama registry", color: "indigo", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /> },
+          { to: "/playground", label: "Playground", sub: "Chat with models", color: "purple", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" /> },
+          { to: "/inspector", label: "Inspector", sub: "Model details", color: "cyan", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /> },
+          { to: "/datasets", label: "Datasets", sub: `${datasetList.length} available`, color: "amber", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375" /> },
+          { to: "/finetune", label: "Fine-Tune", sub: activeJobs.length > 0 ? `${activeJobs.length} active` : "Train models", color: "rose", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3" /> },
+          { to: "/keys", label: "API Keys", sub: `${activeKeys} active`, color: "emerald", icon: <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" /> },
+        ].map((item, i) => (
+          <Link key={item.to} to={item.to} className="card-interactive p-4 group slide-up" style={{ animationDelay: `${80 + i * 30}ms` }}>
+            <div className={`p-2 rounded-xl bg-${item.color}-500/10 border border-${item.color}-500/10 group-hover:border-${item.color}-500/20 transition-colors w-fit mb-2.5`}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className={`w-4.5 h-4.5 text-${item.color}-400`}>{item.icon}</svg>
             </div>
-            <div>
-              <p className="text-sm font-semibold text-zinc-200">Pull a Model</p>
-              <p className="text-[11px] text-zinc-500">Download from Ollama registry</p>
-            </div>
-          </div>
-        </Link>
-        <Link to="/keys" className="card-interactive p-5 group slide-up" style={{ animationDelay: '150ms' }}>
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/10 group-hover:border-amber-500/20 transition-colors">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-5 h-5 text-amber-400">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-zinc-200">Create API Key</p>
-              <p className="text-[11px] text-zinc-500">For programmatic access</p>
-            </div>
-          </div>
-        </Link>
-        <Link to="/playground" className="card-interactive p-5 group slide-up" style={{ animationDelay: '200ms' }}>
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/10 group-hover:border-purple-500/20 transition-colors">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-5 h-5 text-purple-400">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
-              </svg>
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-zinc-200">Test a Model</p>
-              <p className="text-[11px] text-zinc-500">Chat in the playground</p>
-            </div>
-          </div>
-        </Link>
+            <p className="text-sm font-semibold text-zinc-200">{item.label}</p>
+            <p className="text-[11px] text-zinc-500 mt-0.5">{item.sub}</p>
+          </Link>
+        ))}
       </div>
+
+      {/* Active Training Jobs */}
+      {activeJobs.length > 0 && (
+        <div className="card slide-up" style={{ animationDelay: '150ms' }}>
+          <div className="card-header flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400/75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-400" />
+              </span>
+              <h3 className="font-semibold text-zinc-200 text-sm">Active Training</h3>
+            </div>
+            <Link to="/finetune" className="btn-ghost">View all &rarr;</Link>
+          </div>
+          <div className="divide-y divide-white/[0.04]">
+            {activeJobs.slice(0, 3).map((job) => (
+              <div key={job.job_id} className="px-6 py-3.5 flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-mono text-zinc-300">{job.job_id}</p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">{job.base_model}</p>
+                </div>
+                <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${
+                  job.status === "training" ? "bg-indigo-500/20 text-indigo-400" :
+                  job.status === "queued" ? "bg-yellow-500/20 text-yellow-400" :
+                  "bg-blue-500/20 text-blue-400"
+                }`}>{job.status}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Models Table */}
       {modelList.length > 0 ? (

@@ -29,6 +29,9 @@ export default function Playground() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [temperature, setTemperature] = useState(0.7);
+  const [maxTokens, setMaxTokens] = useState(1024);
+  const [systemPrompt, setSystemPrompt] = useState("");
+  const [showSettings, setShowSettings] = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -53,7 +56,8 @@ export default function Playground() {
     setInput("");
     setLoading(true);
     try {
-      const res = await api.chatCompletion({ model: selectedModel, messages: updated.map(({ role, content }) => ({ role, content })), temperature });
+      const apiMessages = systemPrompt ? [{ role: "system", content: systemPrompt }, ...updated.map(({ role, content }) => ({ role, content }))] : updated.map(({ role, content }) => ({ role, content }));
+      const res = await api.chatCompletion({ model: selectedModel, messages: apiMessages, temperature, max_tokens: maxTokens });
       const msg = res.choices?.[0]?.message;
       if (msg) setMessages(prev => [...prev, { ...msg, ts: Date.now() }]);
     } catch (e) {
@@ -85,26 +89,50 @@ export default function Playground() {
       </div>
 
       {/* Controls bar */}
-      <div className="flex items-center gap-6 flex-shrink-0 card p-3.5 px-5 mb-4">
-        <div className="flex items-center gap-2.5">
-          <span className="text-label">Model</span>
-          <select value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)}
-            className="px-3 py-1.5 bg-white/[0.03] border border-white/[0.08] rounded-lg text-sm text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 cursor-pointer transition-all">
-            {!hasModels && <option value="">No models</option>}
-            {models.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
-          </select>
+      <div className="flex-shrink-0 card mb-4">
+        <div className="flex items-center gap-6 p-3.5 px-5">
+          <div className="flex items-center gap-2.5">
+            <span className="text-label">Model</span>
+            <select value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)}
+              className="px-3 py-1.5 bg-white/[0.03] border border-white/[0.08] rounded-lg text-sm text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 cursor-pointer transition-all">
+              {!hasModels && <option value="">No models</option>}
+              {models.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+            </select>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="text-label">Temp</span>
+            <input type="range" min="0" max="2" step="0.1" value={temperature}
+              onChange={(e) => setTemperature(parseFloat(e.target.value))}
+              className="w-20 accent-indigo-500 cursor-pointer" />
+            <span className="text-xs text-zinc-400 font-mono w-7 text-right tabular-nums">{temperature}</span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="text-label">Tokens</span>
+            <select value={maxTokens} onChange={(e) => setMaxTokens(parseInt(e.target.value))}
+              className="px-2 py-1 bg-white/[0.03] border border-white/[0.08] rounded-lg text-xs text-zinc-300 focus:outline-none cursor-pointer">
+              {[256, 512, 1024, 2048, 4096].map(v => <option key={v} value={v}>{v}</option>)}
+            </select>
+          </div>
+          <button onClick={() => setShowSettings(!showSettings)}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all border ${showSettings ? "bg-indigo-500/15 text-indigo-400 border-indigo-500/30" : "bg-white/[0.03] text-zinc-500 border-white/[0.06] hover:text-zinc-300"}`}>
+            System Prompt
+          </button>
+          {messages.length > 0 && (
+            <span className="ml-auto text-[11px] text-zinc-600 tabular-nums">
+              {messages.length} message{messages.length !== 1 ? 's' : ''}
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-2.5">
-          <span className="text-label">Temp</span>
-          <input type="range" min="0" max="2" step="0.1" value={temperature}
-            onChange={(e) => setTemperature(parseFloat(e.target.value))}
-            className="w-20 accent-indigo-500 cursor-pointer" />
-          <span className="text-xs text-zinc-400 font-mono w-7 text-right tabular-nums">{temperature}</span>
-        </div>
-        {messages.length > 0 && (
-          <span className="ml-auto text-[11px] text-zinc-600 tabular-nums">
-            {messages.length} message{messages.length !== 1 ? 's' : ''}
-          </span>
+        {showSettings && (
+          <div className="px-5 pb-3.5 border-t border-white/[0.04] pt-3">
+            <textarea
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
+              placeholder="You are a helpful assistant. (Leave blank for default)"
+              rows={2}
+              className="w-full rounded-lg bg-white/[0.03] border border-white/[0.06] px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+            />
+          </div>
         )}
       </div>
 

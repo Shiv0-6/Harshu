@@ -66,6 +66,26 @@ function formatBytes(bytes) {
   return (bytes / 1e9).toFixed(2) + " GB";
 }
 
+// --- Mock datasets ---
+const mockDatasets = {
+  "example_alpaca.json": {
+    format: "alpaca",
+    entries: [
+      { instruction: "Explain what machine learning is", input: "", output: "Machine learning is a subset of artificial intelligence that enables systems to learn and improve from experience without being explicitly programmed. It focuses on developing algorithms that can access data and use it to learn for themselves." },
+      { instruction: "Translate the following to French", input: "Hello, how are you?", output: "Bonjour, comment allez-vous?" },
+      { instruction: "Write a haiku about programming", input: "", output: "Code flows like water\nBugs hide in the semicolons\nStack overflow saves" },
+      { instruction: "What is the capital of Japan?", input: "", output: "The capital of Japan is Tokyo." },
+    ],
+  },
+  "example_chat.json": {
+    format: "chat",
+    entries: [
+      { conversations: [{ role: "system", content: "You are a helpful coding assistant." }, { role: "user", content: "How do I reverse a string in Python?" }, { role: "assistant", content: "You can reverse a string in Python using slicing: reversed_string = original_string[::-1]" }] },
+      { conversations: [{ role: "user", content: "What is React?" }, { role: "assistant", content: "React is a JavaScript library for building user interfaces, maintained by Meta. It uses a component-based architecture and virtual DOM for efficient rendering." }] },
+    ],
+  },
+};
+
 // --- Fine-tuning job simulation ---
 const finetuneJobs = {};
 
@@ -183,6 +203,41 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  if (url.match(/^\/v1\/models\/[^/]+\/info$/) && req.method === "GET") {
+    const name = decodeURIComponent(url.replace("/v1/models/", "").replace("/info", ""));
+    const model = models.find((m) => m.name === name);
+    if (!model) return json(res, { detail: "Model not found" }, 404);
+    const isLlama = name.includes("llama");
+    const arch = isLlama ? "llama" : "mistral";
+    return json(res, {
+      modelfile: `FROM ${name}\nPARAMETER temperature 0.7\nPARAMETER top_p 0.9\nSYSTEM You are a helpful AI assistant.`,
+      parameters: "temperature 0.7\ntop_p 0.9\nrepeat_penalty 1.1",
+      template: "{{ if .System }}<|start_header_id|>system<|end_header_id|>\n{{ .System }}<|eot_id|>{{ end }}{{ if .Prompt }}<|start_header_id|>user<|end_header_id|>\n{{ .Prompt }}<|eot_id|>{{ end }}<|start_header_id|>assistant<|end_header_id|>\n{{ .Response }}<|eot_id|>",
+      details: {
+        parent_model: "",
+        format: "gguf",
+        family: arch,
+        families: [arch],
+        parameter_size: isLlama ? "3.2B" : "7B",
+        quantization_level: "Q4_K_M",
+      },
+      model_info: {
+        "general.architecture": arch,
+        "general.file_type": 15,
+        "general.parameter_count": isLlama ? 3210000000 : 7240000000,
+        "general.quantization_version": 2,
+        [`${arch}.attention.head_count`]: isLlama ? 32 : 32,
+        [`${arch}.attention.head_count_kv`]: isLlama ? 8 : 8,
+        [`${arch}.attention.layer_norm_rms_epsilon`]: 1e-5,
+        [`${arch}.block_count`]: isLlama ? 26 : 32,
+        [`${arch}.context_length`]: isLlama ? 131072 : 32768,
+        [`${arch}.embedding_length`]: isLlama ? 3072 : 4096,
+        [`${arch}.feed_forward_length`]: isLlama ? 8192 : 14336,
+        [`${arch}.rope.dimension_count`]: 128,
+      },
+    });
+  }
+
   if (url.startsWith("/v1/models/") && req.method === "DELETE") {
     const name = decodeURIComponent(url.replace("/v1/models/", ""));
     const idx = models.findIndex((m) => m.name === name);
@@ -262,10 +317,74 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url === "/v1/finetune/datasets" && req.method === "GET") {
-    return json(res, { datasets: [
-      { name: "example_alpaca.json", size: 2048, path: "/data/datasets/example_alpaca.json" },
-      { name: "example_chat.json", size: 1536, path: "/data/datasets/example_chat.json" },
-    ]});
+    const list = Object.entries(mockDatasets).map(([name, data]) => {
+      const str = JSON.stringify(data.entries);
+      return { name, size: str.length, path: `/data/datasets/${name}`, entries: data.entries.length, format: data.format };
+    });
+    return json(res, { datasets: list });
+  }
+
+  if (url === "/v1/finetune/datasets" && req.method === "POST") {
+    const b = await body(req);
+    const name = (b.name || "").replace(/[^a-zA-Z0-9_.-]/g, "") + (b.name?.endsWith(".json") ? "" : ".json");
+    if (mockDatasets[name]) return json(res, { detail: "Dataset already exists" }, 409);
+    mockDatasets[name] = { entries: b.entries || [], format: "alpaca" };
+    return json(res, { name, entries: 0, status: "created" });
+  }
+
+  if (url.match(/^\/v1\/finetune\/datasets\/[^/]+\/entries\/\d+$/) && req.method === "PUT") {
+    const parts = url.split("/");
+    const name = decodeURIComponent(parts[4]);
+    const idx = parseInt(parts[6]);
+    const ds = mockDatasets[name];
+    if (!ds) return json(res, { detail: "Dataset not found" }, 404);
+    if (idx < 0 || idx >= ds.entries.length) return json(res, { detail: "Index out of range" }, 400);
+    const b = await body(req);
+    ds.entries[idx] = b.entry;
+    return json(res, { index: idx, status: "updated" });
+  }
+
+  if (url.match(/^\/v1\/finetune\/datasets\/[^/]+\/entries\/\d+$/) && req.method === "DELETE") {
+    const parts = url.split("/");
+    const name = decodeURIComponent(parts[4]);
+    const idx = parseInt(parts[6]);
+    const ds = mockDatasets[name];
+    if (!ds) return json(res, { detail: "Dataset not found" }, 404);
+    if (idx < 0 || idx >= ds.entries.length) return json(res, { detail: "Index out of range" }, 400);
+    ds.entries.splice(idx, 1);
+    return json(res, { count: ds.entries.length, status: "deleted" });
+  }
+
+  if (url.match(/^\/v1\/finetune\/datasets\/[^/]+\/entries$/) && req.method === "POST") {
+    const name = decodeURIComponent(url.split("/")[4]);
+    const ds = mockDatasets[name];
+    if (!ds) return json(res, { detail: "Dataset not found" }, 404);
+    const b = await body(req);
+    ds.entries.push(b.entry);
+    return json(res, { index: ds.entries.length - 1, count: ds.entries.length, status: "added" });
+  }
+
+  if (url.match(/^\/v1\/finetune\/datasets\/[^/]+$/) && req.method === "GET") {
+    const name = decodeURIComponent(url.replace("/v1/finetune/datasets/", ""));
+    const ds = mockDatasets[name];
+    if (!ds) return json(res, { detail: "Dataset not found" }, 404);
+    return json(res, { name, entries: ds.entries, count: ds.entries.length, format: ds.format });
+  }
+
+  if (url.match(/^\/v1\/finetune\/datasets\/[^/]+$/) && req.method === "PUT") {
+    const name = decodeURIComponent(url.replace("/v1/finetune/datasets/", ""));
+    const ds = mockDatasets[name];
+    if (!ds) return json(res, { detail: "Dataset not found" }, 404);
+    const b = await body(req);
+    ds.entries = b.entries || [];
+    return json(res, { name, entries: ds.entries.length, status: "updated" });
+  }
+
+  if (url.match(/^\/v1\/finetune\/datasets\/[^/]+$/) && req.method === "DELETE") {
+    const name = decodeURIComponent(url.replace("/v1/finetune/datasets/", ""));
+    if (!mockDatasets[name]) return json(res, { detail: "Dataset not found" }, 404);
+    delete mockDatasets[name];
+    return json(res, { status: "deleted", name });
   }
 
   json(res, { detail: "Not found" }, 404);

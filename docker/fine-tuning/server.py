@@ -113,6 +113,36 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self._json({})
 
+    def _safe_dataset_name(self, name):
+        base = os.path.basename(name)
+        if not base or ".." in base:
+            return None
+        return base
+
+    def _read_dataset(self, name):
+        fpath = os.path.join(DATASETS_DIR, name)
+        if not os.path.exists(fpath):
+            return None
+        with open(fpath) as f:
+            return json.load(f)
+
+    def _write_dataset(self, name, entries):
+        fpath = os.path.join(DATASETS_DIR, name)
+        with open(fpath, "w") as f:
+            json.dump(entries, f, indent=2)
+
+    def _detect_format(self, entries):
+        if not entries:
+            return "unknown"
+        first = entries[0]
+        if "instruction" in first:
+            return "alpaca"
+        if "conversations" in first:
+            return "chat"
+        if "text" in first:
+            return "completion"
+        return "unknown"
+
     def do_GET(self):
         if self.path == "/health":
             return self._json({"status": "ok", "service": "fine-tuning"})
@@ -142,8 +172,23 @@ class Handler(BaseHTTPRequestHandler):
                 if f.endswith((".json", ".jsonl")):
                     fpath = os.path.join(DATASETS_DIR, f)
                     size = os.path.getsize(fpath)
-                    datasets.append({"name": f, "size": size, "path": fpath})
+                    with open(fpath) as fh:
+                        try:
+                            entries = json.load(fh)
+                            count = len(entries) if isinstance(entries, list) else 0
+                        except Exception:
+                            count = 0
+                    datasets.append({"name": f, "size": size, "path": fpath, "entries": count, "format": self._detect_format(entries) if count else "unknown"})
             return self._json({"datasets": datasets})
+
+        if self.path.startswith("/datasets/") and "/entries" not in self.path:
+            name = self._safe_dataset_name(self.path[len("/datasets/"):])
+            if not name:
+                return self._json({"detail": "Invalid name"}, 400)
+            entries = self._read_dataset(name)
+            if entries is None:
+                return self._json({"detail": "Dataset not found"}, 404)
+            return self._json({"name": name, "entries": entries, "count": len(entries), "format": self._detect_format(entries)})
 
         self._json({"detail": "Not found"}, 404)
 
@@ -186,6 +231,103 @@ class Handler(BaseHTTPRequestHandler):
             with open(status_file, "w") as f:
                 json.dump({"status": "stopped", "message": "Job stopped by user"}, f)
             return self._json({"status": "stopped"})
+
+        if self.path == "/datasets":
+            body = self._body()
+            name = self._safe_dataset_name(body.get("name", ""))
+            if not name:
+                return self._json({"detail": "Invalid or missing name"}, 400)
+            if not name.endswith(".json"):
+                name += ".json"
+            fpath = os.path.join(DATASETS_DIR, name)
+            if os.path.exists(fpath):
+                return self._json({"detail": "Dataset already exists"}, 409)
+            entries = body.get("entries", [])
+            self._write_dataset(name, entries)
+            return self._json({"name": name, "entries": len(entries), "status": "created"})
+
+        if self.path.startswith("/datasets/") and self.path.endswith("/entries"):
+            name = self._safe_dataset_name(self.path[len("/datasets/"):-len("/entries")])
+            if not name:
+                return self._json({"detail": "Invalid name"}, 400)
+            entries = self._read_dataset(name)
+            if entries is None:
+                return self._json({"detail": "Dataset not found"}, 404)
+            body = self._body()
+            entry = body.get("entry")
+            if not entry:
+                return self._json({"detail": "Missing entry"}, 400)
+            entries.append(entry)
+            self._write_dataset(name, entries)
+            return self._json({"index": len(entries) - 1, "count": len(entries), "status": "added"})
+
+        self._json({"detail": "Not found"}, 404)
+
+    def do_PUT(self):
+        if self.path.startswith("/datasets/") and "/entries/" in self.path:
+            parts = self.path.split("/")
+            name = self._safe_dataset_name(parts[2])
+            try:
+                index = int(parts[4])
+            except (IndexError, ValueError):
+                return self._json({"detail": "Invalid index"}, 400)
+            if not name:
+                return self._json({"detail": "Invalid name"}, 400)
+            entries = self._read_dataset(name)
+            if entries is None:
+                return self._json({"detail": "Dataset not found"}, 404)
+            if index < 0 or index >= len(entries):
+                return self._json({"detail": "Index out of range"}, 400)
+            body = self._body()
+            entry = body.get("entry")
+            if not entry:
+                return self._json({"detail": "Missing entry"}, 400)
+            entries[index] = entry
+            self._write_dataset(name, entries)
+            return self._json({"index": index, "status": "updated"})
+
+        if self.path.startswith("/datasets/"):
+            name = self._safe_dataset_name(self.path[len("/datasets/"):])
+            if not name:
+                return self._json({"detail": "Invalid name"}, 400)
+            fpath = os.path.join(DATASETS_DIR, name)
+            if not os.path.exists(fpath):
+                return self._json({"detail": "Dataset not found"}, 404)
+            body = self._body()
+            entries = body.get("entries", [])
+            self._write_dataset(name, entries)
+            return self._json({"name": name, "entries": len(entries), "status": "updated"})
+
+        self._json({"detail": "Not found"}, 404)
+
+    def do_DELETE(self):
+        if self.path.startswith("/datasets/") and "/entries/" in self.path:
+            parts = self.path.split("/")
+            name = self._safe_dataset_name(parts[2])
+            try:
+                index = int(parts[4])
+            except (IndexError, ValueError):
+                return self._json({"detail": "Invalid index"}, 400)
+            if not name:
+                return self._json({"detail": "Invalid name"}, 400)
+            entries = self._read_dataset(name)
+            if entries is None:
+                return self._json({"detail": "Dataset not found"}, 404)
+            if index < 0 or index >= len(entries):
+                return self._json({"detail": "Index out of range"}, 400)
+            entries.pop(index)
+            self._write_dataset(name, entries)
+            return self._json({"count": len(entries), "status": "deleted"})
+
+        if self.path.startswith("/datasets/"):
+            name = self._safe_dataset_name(self.path[len("/datasets/"):])
+            if not name:
+                return self._json({"detail": "Invalid name"}, 400)
+            fpath = os.path.join(DATASETS_DIR, name)
+            if not os.path.exists(fpath):
+                return self._json({"detail": "Dataset not found"}, 404)
+            os.remove(fpath)
+            return self._json({"status": "deleted", "name": name})
 
         self._json({"detail": "Not found"}, 404)
 

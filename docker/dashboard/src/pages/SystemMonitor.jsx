@@ -110,10 +110,51 @@ function ShimmerGauge() {
   );
 }
 
+const MAX_HISTORY = 20;
+
+function Sparkline({ data, colorStart, colorEnd, max = 100, height = 40 }) {
+  if (!data || data.length < 2) return null;
+  const w = 200;
+  const h = height;
+  const pad = 2;
+  const pts = data.map((v, i) => {
+    const x = pad + (i / (data.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((v / max) * (h - pad * 2));
+    return `${x},${y}`;
+  });
+  const id = `spark-${colorStart.replace("#", "")}`;
+  return (
+    <svg width={w} height={h} className="overflow-visible">
+      <defs>
+        <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor={colorStart} stopOpacity={0.6} />
+          <stop offset="100%" stopColor={colorEnd} stopOpacity={0.6} />
+        </linearGradient>
+      </defs>
+      <polyline
+        points={pts.join(" ")}
+        fill="none"
+        stroke={`url(#${id})`}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle
+        cx={pts[pts.length - 1].split(",")[0]}
+        cy={pts[pts.length - 1].split(",")[1]}
+        r={2.5}
+        fill={colorEnd}
+        className="drop-shadow-sm"
+      />
+    </svg>
+  );
+}
+
 export default function SystemMonitor() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [lastUpdate, setLastUpdate] = useState(null);
+  const [history, setHistory] = useState({ gpu: [], cpu: [], temp: [] });
   const intervalRef = useRef(null);
 
   async function fetchStats() {
@@ -121,6 +162,11 @@ export default function SystemMonitor() {
       const data = await api.systemStats();
       setStats(data);
       setLastUpdate(new Date());
+      setHistory(prev => ({
+        gpu: [...prev.gpu.slice(-(MAX_HISTORY - 1)), data.gpu?.utilization ?? 0],
+        cpu: [...prev.cpu.slice(-(MAX_HISTORY - 1)), data.cpu?.utilization ?? 0],
+        temp: [...prev.temp.slice(-(MAX_HISTORY - 1)), data.gpu?.temperature ?? 0],
+      }));
     } catch { /* handled */ }
     finally { setLoading(false); }
   }
@@ -196,29 +242,33 @@ export default function SystemMonitor() {
 
       {/* Circular Gauges */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="card-elevated p-6 flex flex-col items-center gap-2">
+        <div className="card-elevated p-6 flex flex-col items-center gap-3">
           <CircularGauge
             value={gpu.utilization || 0} max={100} label="GPU" unit="%"
             gradientId="gpu-gauge" colorStart="#6366f1" colorEnd="#a855f7"
           />
+          <Sparkline data={history.gpu} colorStart="#6366f1" colorEnd="#a855f7" />
         </div>
-        <div className="card-elevated p-6 flex flex-col items-center gap-2">
+        <div className="card-elevated p-6 flex flex-col items-center gap-3">
           <CircularGauge
             value={cpu.utilization || 0} max={100} label="CPU" unit="%"
             gradientId="cpu-gauge" colorStart="#10b981" colorEnd="#06b6d4"
           />
+          <Sparkline data={history.cpu} colorStart="#10b981" colorEnd="#06b6d4" />
         </div>
-        <div className="card-elevated p-6 flex flex-col items-center gap-2">
+        <div className="card-elevated p-6 flex flex-col items-center gap-3">
           <CircularGauge
             value={mem.total > 0 ? (mem.used / mem.total) * 100 : 0} max={100} label="Memory" unit="%"
             gradientId="mem-gauge" colorStart="#f59e0b" colorEnd="#ef4444"
           />
+          <div className="text-xs text-zinc-500 font-mono tabular-nums">{mem.used?.toFixed(1)} / {mem.total} GB</div>
         </div>
-        <div className="card-elevated p-6 flex flex-col items-center gap-2">
+        <div className="card-elevated p-6 flex flex-col items-center gap-3">
           <CircularGauge
             value={gpu.temperature || 0} max={100} label="GPU Temp" unit="°C"
             gradientId="temp-gauge" colorStart={tempColor[0]} colorEnd={tempColor[1]}
           />
+          <Sparkline data={history.temp} colorStart={tempColor[0]} colorEnd={tempColor[1]} max={100} />
         </div>
       </div>
 
