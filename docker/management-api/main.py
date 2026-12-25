@@ -75,6 +75,14 @@ async def pull_model(req: PullModelRequest):
     return await models.pull_model(req.name)
 
 
+@app.get("/v1/models/pull/progress", dependencies=[Depends(auth.validate_api_key)])
+async def pull_progress(task_id: str):
+    result = models.get_pull_progress(task_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return result
+
+
 @app.delete("/v1/models/{name:path}", dependencies=[Depends(auth.validate_api_key)])
 async def delete_model(name: str):
     return await models.delete_model(name)
@@ -110,3 +118,10 @@ async def revoke_key(req: RevokeKeyRequest):
     if auth.revoke_api_key(req.key_prefix):
         return {"status": "revoked"}
     raise HTTPException(status_code=404, detail="Key not found")
+
+
+# --- System Monitoring ---
+
+@app.get("/v1/system/stats", dependencies=[Depends(auth.validate_api_key)])
+async def system_stats():
+    return models.get_system_stats()
